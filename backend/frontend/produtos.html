@@ -96,16 +96,9 @@
         <form id="form-produto">
             <div class="form-grid">
                 <div id="p-pai-box" class="form-group full" style="margin-bottom:0;">
-                    <label>Produto pai (referência)</label>
-                    <div class="form-grid" style="margin-bottom:6px;">
-                        <select id="p-pai">
-                            <option value="">Sem produto pai (cadastro avulso)</option>
-                        </select>
-                        <select id="p-variacao" disabled>
-                            <option value="">Escolha o produto pai primeiro</option>
-                        </select>
-                    </div>
-                    <span class="text-muted" style="font-size:12px;">Ao escolher a variação, nome, cor, capacidade, estado e preço sugerido vêm do catálogo. Se ela já estiver no estoque (sem IMEI, série, bateria ou observação), a quantidade é somada.</span>
+                    <label>Produto de referência (produto pai → variação)</label>
+                    <div id="p-busca-var" style="margin-bottom:6px;"></div>
+                    <span class="text-muted" style="font-size:12px;">Digite para buscar e clique na variação: nome, cor, capacidade, estado e preço sugerido vêm do catálogo. Se ela já estiver no estoque (sem IMEI, série, bateria ou observação), a quantidade é somada.</span>
                 </div>
 
                 <div class="form-group full">
@@ -245,6 +238,7 @@
 </div>
 
 <script src="js/api.js"></script>
+<script src="js/busca-variacao.js"></script>
 <script src="js/produtos.js"></script>
 </body>
 </html>

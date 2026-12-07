@@ -396,6 +396,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (nome.includes("seminovo")) condicao = condicao.startsWith("seminovo") ? condicao : "seminovo_bom";
                 else if (nome.includes("lacrado")) condicao = "novo";
                 return {
+                    id: m.id,
                     modelo_base_id: m.id,
                     nome: m.nome,
                     rotulo: m.rotulo || m.nome,
@@ -408,45 +409,17 @@ document.addEventListener("DOMContentLoaded", () => {
             });
     }
 
-    // Todas as palavras digitadas precisam aparecer (ex: "17 pro max azul")
-    function combinaBusca(p, termo) {
-        if (!termo) return true;
-        const texto = [p.nome, p.pai_nome, p.marca].filter(Boolean).join(" ").toLowerCase();
-        return termo.split(/\s+/).every(palavra => texto.includes(palavra));
-    }
-
-    // Lista agrupada por produto pai: cabeçalho com o pai e, embaixo, as variações
+    // Busca por digitação (componente compartilhado com Compra e Entrada manual):
+    // lista o NOME COMPLETO de cada variação e filtra enquanto digita
+    const buscaUpgrade = ligarBuscaVariacao({
+        input: upBusca,
+        contagem: upContagem,
+        lista: upLista,
+        itens: catalogoUpgrade,
+        onSelect: (p) => selecionarUpgrade(p)
+    });
     function renderizarListaUpgrade() {
-        const termo = upBusca.value.trim().toLowerCase();
-        const catalogo = catalogoUpgrade().filter(p => combinaBusca(p, termo));
-        upContagem.textContent = `${catalogo.length} resultado${catalogo.length === 1 ? "" : "s"}`;
-        upLista.innerHTML = "";
-
-        const grupos = new Map();
-        catalogo.slice(0, 200).forEach(p => {
-            if (!grupos.has(p.pai_nome)) grupos.set(p.pai_nome, []);
-            grupos.get(p.pai_nome).push(p);
-        });
-
-        grupos.forEach((variacoes, paiNome) => {
-            const cab = document.createElement("div");
-            cab.className = "up-grupo";
-            cab.textContent = paiNome;
-            upLista.appendChild(cab);
-
-            variacoes.forEach(p => {
-                const item = document.createElement("div");
-                item.className = "up-item";
-                const nome = document.createElement("span");
-                nome.textContent = p.rotulo;
-                const icone = document.createElement("span");
-                icone.className = "up-item-icone";
-                icone.textContent = "⊕";
-                item.append(nome, icone);
-                item.addEventListener("click", () => selecionarUpgrade(p));
-                upLista.appendChild(item);
-            });
-        });
+        buscaUpgrade.renderizar();
     }
 
     function selecionarUpgrade(p) {
@@ -523,7 +496,6 @@ document.addEventListener("DOMContentLoaded", () => {
         etapaUpgrade("lista");
         calcularTotais();
     });
-    upBusca.addEventListener("input", renderizarListaUpgrade);
     document.getElementById("upManual").addEventListener("click", (e) => {
         e.preventDefault();
         upManual = true;

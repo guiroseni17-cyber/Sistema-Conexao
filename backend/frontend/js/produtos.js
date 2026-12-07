@@ -76,67 +76,53 @@ async function carregarFornecedoresEntrada(selecionarId) {
 }
 
 // ---------- Entrada manual a partir de um produto pai ----------
-let catalogoPais = []; // [{ id, nome, variacoes: [...] }] — só referência, não é estoque
+let variacoesCatalogo = []; // lista plana de variações dos produtos pai — só referência, não é estoque
+let buscaEntrada = null;    // controle da busca por digitação
+
+function iniciarBuscaEntrada() {
+    if (buscaEntrada) return;
+    const campos = criarBuscaVariacaoHTML(document.getElementById('p-busca-var'));
+    buscaEntrada = ligarBuscaVariacao({
+        ...campos,
+        itens: () => variacoesCatalogo,
+        mostrarEstoque: true,
+        onSelect: escolherVariacaoEntrada
+    });
+}
 
 async function carregarCatalogoPais() {
     try {
-        catalogoPais = agruparPorPai(await api.modelos.listar());
+        variacoesCatalogo = await api.modelos.listar();
     } catch (err) {
         console.error('Não foi possível carregar os produtos pai:', err);
-        catalogoPais = [];
+        variacoesCatalogo = [];
     }
-    const sel = document.getElementById('p-pai');
-    sel.innerHTML = '<option value="">Sem produto pai (cadastro avulso)</option>';
-    catalogoPais.forEach((pai, i) => {
-        const opt = document.createElement('option');
-        opt.value = i; // índice no catálogo
-        opt.textContent = `${pai.nome} (${pai.variacoes.length} variações)`;
-        sel.appendChild(opt);
-    });
+    iniciarBuscaEntrada();
+    buscaEntrada.limpar();
 }
 
-function trocarPaiEntrada() {
-    const selVar = document.getElementById('p-variacao');
-    const pai = catalogoPais[document.getElementById('p-pai').value];
+// Sem variação escolhida, nome e demais dados são preenchidos à mão (cadastro avulso)
+function limparVariacaoEntrada() {
     document.getElementById('form-produto').dataset.modeloBaseId = '';
-    document.getElementById('p-opcoes').open = true; // sem variação escolhida, nome e demais dados são manuais
-    selVar.innerHTML = '';
-    if (!pai) {
-        selVar.disabled = true;
-        selVar.innerHTML = '<option value="">Escolha o produto pai primeiro</option>';
-        return;
-    }
-    selVar.disabled = false;
-    selVar.innerHTML = '<option value="">Selecione a variação...</option>';
-    pai.variacoes.forEach(v => {
-        const opt = document.createElement('option');
-        opt.value = v.id;
-        opt.textContent = `${v.rotulo}${v.estoque > 0 ? ` (estoque: ${v.estoque})` : ''}`;
-        selVar.appendChild(opt);
-    });
+    document.getElementById('p-opcoes').open = true;
+    if (buscaEntrada) buscaEntrada.limpar();
 }
 
-function escolherVariacaoEntrada() {
-    const pai = catalogoPais[document.getElementById('p-pai').value];
-    const v = pai && pai.variacoes.find(x => String(x.id) === document.getElementById('p-variacao').value);
+function escolherVariacaoEntrada(v) {
     const form = document.getElementById('form-produto');
-    if (!v) { form.dataset.modeloBaseId = ''; return; }
     form.dataset.modeloBaseId = v.id;
     document.getElementById('p-nome').value = v.nome;
     document.getElementById('p-categoria').value = v.categoria;
-        atualizarCampoEstoqueMinimo();
+    atualizarCampoEstoqueMinimo();
     document.getElementById('p-condicao').value = v.condicao || 'novo';
     document.getElementById('p-marca').value = v.marca || '';
-    document.getElementById('p-modelo').value = v.modelo || pai.nome;
+    document.getElementById('p-modelo').value = v.modelo || v.pai_nome || '';
     if (Number(v.preco_venda) > 0) document.getElementById('p-venda').value = v.preco_venda;
     // Nome, cor, capacidade e estado já vieram do catálogo: recolhe esses campos
     document.getElementById('p-opcoes').open = false;
     const campoFoco = document.getElementById('p-imei');
     (campoFoco.offsetParent !== null ? campoFoco : document.getElementById('p-quantidade')).focus();
 }
-
-document.getElementById('p-pai').addEventListener('change', trocarPaiEntrada);
-document.getElementById('p-variacao').addEventListener('change', escolherVariacaoEntrada);
 
 async function abrirModalProduto() {
     const form = document.getElementById('form-produto');
@@ -150,7 +136,7 @@ async function abrirModalProduto() {
     document.getElementById('p-opcoes').open = true;
     document.getElementById('modal-produto').style.display = 'flex';
     await Promise.all([carregarCatalogoPais(), carregarFornecedoresEntrada()]);
-    trocarPaiEntrada();
+    limparVariacaoEntrada();
 }
 
 function fecharModalProduto() {

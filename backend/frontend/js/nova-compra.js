@@ -1,17 +1,18 @@
 let produtosExistentes = [];
-let catalogoPais = []; // [{ id, nome, variacoes: [...] }] — produtos pai com suas variações (só referência)
+let variacoesCatalogo = []; // lista plana de variações dos produtos pai (só referência, não é estoque)
+const buscasItens = {};      // id do item -> controle da busca de variação daquele item
 let contadorItensCompra = 0;
 
 async function inicializarCompra() {
     await recarregarFornecedores();
 
     produtosExistentes = await api.produtos.listar('?busca=');
-    catalogoPais = agruparPorPai(await api.modelos.listar());
+    variacoesCatalogo = await api.modelos.listar();
 
     // Vindo do botão "Dar entrada" na tela de Produtos pai: já abre com a variação escolhida
     const params = new URLSearchParams(window.location.search);
     const variacaoUrl = params.get('modelo');
-    if (variacaoUrl && catalogoPais.some(p => p.variacoes.some(v => String(v.id) === variacaoUrl))) {
+    if (variacaoUrl && variacoesCatalogo.some(v => String(v.id) === variacaoUrl)) {
         adicionarItemCompra('pai', variacaoUrl);
     } else {
         adicionarItemCompra('pai');
@@ -63,29 +64,6 @@ function opcoesProdutos() {
     ).join('');
 }
 
-function opcoesPais() {
-    return catalogoPais.map((p, i) =>
-        `<option value="${i}">${esc(p.nome)} (${p.variacoes.length} variações)</option>`
-    ).join('');
-}
-
-// Ao escolher o produto pai, lista só as variações dele (ex: 256GB · Laranja)
-function trocarPai(id, variacaoIdParaSelecionar) {
-    const pai = catalogoPais[document.getElementById(`item-pai-sel-${id}`).value];
-    const selVar = document.getElementById(`item-var-sel-${id}`);
-    if (!pai) {
-        selVar.disabled = true;
-        selVar.innerHTML = '<option value="">Escolha o produto pai primeiro</option>';
-    } else {
-        selVar.disabled = false;
-        selVar.innerHTML = '<option value="">Selecione a variação...</option>' + pai.variacoes.map(v =>
-            `<option value="${v.id}" data-venda="${v.preco_venda}">${esc(v.rotulo)}${v.estoque > 0 ? ` (estoque atual: ${v.estoque})` : ''}</option>`
-        ).join('');
-        if (variacaoIdParaSelecionar) selVar.value = variacaoIdParaSelecionar;
-    }
-    preencherVariacao(id);
-}
-
 function adicionarItemCompra(tipoInicial, variacaoId) {
     contadorItensCompra++;
     const id = contadorItensCompra;
@@ -115,22 +93,12 @@ function adicionarItemCompra(tipoInicial, variacaoId) {
                 </div>
             </div>
             <div id="item-pai-${id}">
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label>Produto pai</label>
-                        <select id="item-pai-sel-${id}" onchange="trocarPai(${id})">
-                            <option value="">Selecione...</option>
-                            ${opcoesPais()}
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Variação</label>
-                        <select id="item-var-sel-${id}" onchange="preencherVariacao(${id})" disabled>
-                            <option value="">Escolha o produto pai primeiro</option>
-                        </select>
-                    </div>
+                <div class="form-group full">
+                    <label>Produto de referência (produto pai → variação)</label>
+                    <div id="item-busca-${id}"></div>
+                    <input type="hidden" id="item-var-sel-${id}" value="">
                 </div>
-                <span class="text-muted" style="font-size:12px;">Nome, cor, capacidade e estado já vêm da variação escolhida. A variação só entra no estoque ao salvar esta compra, e o custo é obrigatório.</span>
+                <span class="text-muted" style="font-size:12px;">Digite para buscar (ex: iPhone 15 Pro Max 256 Natural) e clique na variação. Nome, cor, capacidade e estado vêm dela. A variação só entra no estoque ao salvar esta compra, e o custo é obrigatório.</span>
             </div>
             <div id="item-novo-${id}" style="display:none;">
                 <div class="form-grid">
@@ -218,21 +186,32 @@ function adicionarItemCompra(tipoInicial, variacaoId) {
     `;
     container.appendChild(bloco);
 
+    // Busca por digitação das variações (igual ao seletor de Upgrade)
+    const campos = criarBuscaVariacaoHTML(document.getElementById(`item-busca-${id}`));
+    buscasItens[id] = ligarBuscaVariacao({
+        ...campos,
+        itens: () => variacoesCatalogo,
+        mostrarEstoque: true,
+        onSelect: (variacao) => {
+            document.getElementById(`item-var-sel-${id}`).value = variacao.id;
+            preencherVariacao(id);
+        }
+    });
+
     document.getElementById(`item-tipo-${id}`).value = tipoInicial || 'pai';
     alternarTipoItemCompra(id);
-    if (tipoInicial === 'pai' && variacaoId) {
-        // Vindo da tela de Produtos pai: já seleciona o pai e a variação
-        const indice = catalogoPais.findIndex(p => p.variacoes.some(v => String(v.id) === String(variacaoId)));
-        if (indice >= 0) {
-            document.getElementById(`item-pai-sel-${id}`).value = indice;
-            trocarPai(id, variacaoId);
-        }
+    if (tipoInicial === 'pai' && variacaoId && variacoesCatalogo.some(v => String(v.id) === String(variacaoId))) {
+        // Vindo da tela de Produtos pai: já deixa a variação escolhida
+        buscasItens[id].selecionar(variacaoId);
+        document.getElementById(`item-var-sel-${id}`).value = variacaoId;
+        preencherVariacao(id);
     }
 }
 
 function preencherVariacao(id) {
-    const sel = document.getElementById(`item-var-sel-${id}`);
-    const venda = sel.selectedOptions[0]?.dataset.venda || 0;
+    const variacaoId = document.getElementById(`item-var-sel-${id}`).value;
+    const variacao = variacoesCatalogo.find(v => String(v.id) === String(variacaoId));
+    const venda = variacao ? variacao.preco_venda || 0 : 0;
     document.getElementById(`item-venda-${id}`).value = venda;
     document.getElementById(`item-custo-${id}`).value = 0;
     calcularResumoCompra();
@@ -257,6 +236,7 @@ function preencherCustoAtual(id) {
 function removerItemCompra(id) {
     const bloco = document.getElementById(`compra-item-${id}`);
     if (bloco) bloco.remove();
+    delete buscasItens[id];
     calcularResumoCompra();
 }
 
@@ -289,8 +269,7 @@ function coletarItensCompra() {
             const variacaoId = document.getElementById(`item-var-sel-${id}`).value;
             if (variacaoId) {
                 const dados = aparelho();
-                const pai = catalogoPais[document.getElementById(`item-pai-sel-${id}`).value];
-                const variacao = pai && pai.variacoes.find(v => String(v.id) === String(variacaoId));
+                const variacao = variacoesCatalogo.find(v => String(v.id) === String(variacaoId));
                 itens.push({
                     modelo_base_id: Number(variacaoId), ...dados, quantidade, preco_custo_unitario,
                     nome_exibicao: variacao ? variacao.nome : '',
