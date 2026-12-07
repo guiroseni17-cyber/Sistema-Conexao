@@ -35,8 +35,9 @@ async function apiRequest(path, options = {}) {
         ...options
     });
 
-    // Sessão expirada ou inválida: manda de volta para o login
-    if (response.status === 401) {
+    // Sessão expirada ou inválida: manda de volta para o login.
+    // (Na própria tela de login, 401 significa e-mail/senha errados, e não sessão expirada.)
+    if (response.status === 401 && !path.startsWith('/auth/login')) {
         logout();
         throw new Error('Sessão expirada. Faça login novamente.');
     }
