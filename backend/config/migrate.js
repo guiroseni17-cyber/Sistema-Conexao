@@ -9,6 +9,9 @@ const COLUNAS = [
     ['produtos', 'garantia', 'VARCHAR(30) NULL'],
     ['produtos', 'preco_venda_atacado', 'DECIMAL(10,2) NULL'],
     ['produtos', 'modelo_base_id', 'INT NULL'],
+    // Catálogo online: só aparece no link público se "no_catalogo" estiver ligado
+    ['produtos', 'no_catalogo', 'BOOLEAN NOT NULL DEFAULT FALSE'],
+    ['produtos', 'descricao_catalogo', 'TEXT NULL'],
     ['pedidos', 'frete', 'DECIMAL(10,2) NOT NULL DEFAULT 0'],
     ['pedidos', 'desconto', 'DECIMAL(10,2) NOT NULL DEFAULT 0'],
     ['pedido_trocas', 'preco_compra', 'DECIMAL(10,2) NULL'],
@@ -48,6 +51,40 @@ const TABELAS = [
         preco_venda DECIMAL(10,2) NOT NULL DEFAULT 0,
         ativo BOOLEAN DEFAULT TRUE,
         criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    // Catálogo: fotos e vídeos de cada aparelho (guardados no próprio banco, porque o disco
+    // do Railway é apagado a cada novo deploy)
+    `CREATE TABLE IF NOT EXISTS produto_midias (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        produto_id INT NOT NULL,
+        tipo ENUM('foto', 'video') NOT NULL DEFAULT 'foto',
+        mime VARCHAR(60) NOT NULL,
+        nome_arquivo VARCHAR(150) NULL,
+        tamanho INT NOT NULL DEFAULT 0,
+        ordem INT NOT NULL DEFAULT 0,
+        dados LONGBLOB NOT NULL,
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_midias_produto (produto_id, ordem)
+    )`,
+    // Reservas feitas pelo cliente no catálogo
+    `CREATE TABLE IF NOT EXISTS reservas (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        produto_id INT NOT NULL,
+        nome_cliente VARCHAR(150) NOT NULL,
+        telefone VARCHAR(20) NOT NULL,
+        observacao VARCHAR(300) NULL,
+        status ENUM('pendente', 'confirmada', 'cancelada', 'concluida') NOT NULL DEFAULT 'pendente',
+        expira_em DATETIME NOT NULL,
+        ip VARCHAR(60) NULL,
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_reservas_produto (produto_id, status),
+        INDEX idx_reservas_status (status, criado_em)
+    )`,
+    // Configurações do catálogo (nome da loja, WhatsApp, endereço, tempo da reserva)
+    `CREATE TABLE IF NOT EXISTS catalogo_config (
+        chave VARCHAR(40) PRIMARY KEY,
+        valor TEXT NULL
     )`,
     // Produtos pai (ex: "iPhone 17 Pro Max"). As variações (cor, armazenamento...) ficam em modelos_base.
     `CREATE TABLE IF NOT EXISTS produtos_pai (

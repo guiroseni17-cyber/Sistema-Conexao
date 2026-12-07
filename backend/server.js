@@ -22,6 +22,8 @@ const reportRoutes = require('./routes/reports');
 const metaRoutes = require('./routes/metas');
 const financeRoutes = require('./routes/finance');
 const logRoutes = require('./routes/logs');
+const catalogoRoutes = require('./routes/catalogo');
+const catalogoAdminRoutes = require('./routes/catalogo-admin');
 
 const app = express();
 
@@ -33,6 +35,13 @@ app.use(express.static(path.join(__dirname, 'frontend')));
 
 // Login não exige token (é ele quem gera o token)
 app.use('/api/auth', auditoriaLogin, authRoutes);
+
+// Catálogo PÚBLICO: o cliente abre o link, vê os aparelhos e reserva, sem login.
+// (Só devolve itens marcados para o catálogo e nunca mostra custo, IMEI ou observações internas.)
+app.use('/api/catalogo', catalogoRoutes);
+
+// Link curto para mandar ao cliente: seusite.com/catalogo
+app.get('/catalogo', (req, res) => res.sendFile(path.join(__dirname, 'frontend', 'catalogo.html')));
 
 // A partir daqui, toda rota de API exige login
 app.use('/api', autenticar);
@@ -52,6 +61,7 @@ app.use('/api/relatorios', reportRoutes);
 app.use('/api/metas', metaRoutes);
 app.use('/api/financeiro', financeRoutes);
 app.use('/api/logs', logRoutes);
+app.use('/api/catalogo-admin', catalogoAdminRoutes);
 
 app.get('/api', (req, res) => {
     res.json({ sistema: 'Strock Phone API', status: 'online' });

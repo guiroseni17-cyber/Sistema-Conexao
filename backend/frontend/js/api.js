@@ -247,7 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // Todo o resto é só para administrador. A API também bloqueia (isto aqui é só a parte visual).
 const PAGINAS_VENDEDOR = [
     'index.html', 'agenda.html', 'pedidos.html', 'novo-pedido.html', 'recibo.html', 'termo-troca.html',
-    'metas.html', 'produtos.html', 'minha-conta.html', 'login.html'
+    'metas.html', 'produtos.html', 'catalogo-gestao.html', 'minha-conta.html', 'login.html'
 ];
 
 (function protegerPorPapel() {
@@ -355,4 +355,51 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.addEventListener('click', (e) => { if (!grupo.contains(e.target)) fechar(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
+});
+
+
+// ---------- Catálogo online ----------
+// Link público que a loja manda para o cliente (funciona sem login)
+function linkCatalogo(produtoId) {
+    return `${window.location.origin}/catalogo${produtoId ? `?p=${produtoId}` : ''}`;
+}
+
+api.catalogo = {
+    produtos: (busca = '') => apiRequest(`/catalogo-admin/produtos${busca ? `?busca=${encodeURIComponent(busca)}` : ''}`),
+    editarProduto: (id, dados) => apiRequest(`/catalogo-admin/produtos/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
+    midias: (id) => apiRequest(`/catalogo-admin/produtos/${id}/midias`),
+    removerMidia: (id) => apiRequest(`/catalogo-admin/midias/${id}`, { method: 'DELETE' }),
+    definirCapa: (id) => apiRequest(`/catalogo-admin/midias/${id}/capa`, { method: 'PUT' }),
+    reservas: (status = 'abertas') => apiRequest(`/catalogo-admin/reservas?status=${status}`),
+    statusReserva: (id, status) => apiRequest(`/catalogo-admin/reservas/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+    config: () => apiRequest('/catalogo-admin/config'),
+    salvarConfig: (dados) => apiRequest('/catalogo-admin/config', { method: 'PUT', body: JSON.stringify(dados) }),
+    // Envia o arquivo (foto ou vídeo) como corpo da requisição
+    async enviarMidia(produtoId, arquivo) {
+        const response = await fetch(`${API_BASE}/catalogo-admin/produtos/${produtoId}/midias`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': arquivo.type,
+                'X-Nome-Arquivo': encodeURIComponent(arquivo.name || ''),
+                Authorization: `Bearer ${getToken()}`
+            },
+            body: arquivo
+        });
+        if (response.status === 401) { logout(); throw new Error('Sessão expirada. Faça login novamente.'); }
+        let data = {};
+        try { data = await response.json(); } catch (e) { /* resposta sem corpo */ }
+        if (!response.ok) throw new Error(data.erro || (response.status === 413 ? 'Arquivo grande demais' : 'Erro ao enviar o arquivo'));
+        return data;
+    }
+};
+
+// Põe "Catálogo" no menu de todas as páginas, logo abaixo de Estoque
+document.addEventListener('DOMContentLoaded', () => {
+    const estoque = document.querySelector('.sidebar a[href="produtos.html"]');
+    if (!estoque || document.querySelector('.sidebar a[href="catalogo-gestao.html"]')) return;
+    const link = document.createElement('a');
+    link.href = 'catalogo-gestao.html';
+    link.className = 'nav-item' + (window.location.pathname.endsWith('catalogo-gestao.html') ? ' active' : '');
+    link.innerHTML = '<span class="icon">🛍</span> Catálogo';
+    estoque.insertAdjacentElement('afterend', link);
 });

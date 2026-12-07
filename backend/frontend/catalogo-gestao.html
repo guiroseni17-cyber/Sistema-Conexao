@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Strock Phone - Catálogo</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+    .abas { display:flex; gap:6px; margin-bottom:14px; }
+    .aba { border:1px solid var(--border); background:var(--surface); color:var(--text-muted); padding:8px 16px; border-radius:999px; font:inherit; font-weight:700; cursor:pointer; }
+    .aba.ativa { background:var(--navy); border-color:var(--navy); color:#fff; }
+    .aba .contagem { background:var(--accent); color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; margin-left:6px; }
+    .miniatura { width:52px; height:52px; border-radius:10px; object-fit:cover; background:var(--muted); display:flex; align-items:center; justify-content:center; font-size:22px; }
+    .chave { position:relative; display:inline-block; width:42px; height:24px; }
+    .chave input { opacity:0; width:0; height:0; }
+    .chave span { position:absolute; inset:0; background:#cfcac2; border-radius:999px; cursor:pointer; transition:.2s; }
+    .chave span::before { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+    .chave input:checked + span { background:var(--green); }
+    .chave input:checked + span::before { transform:translateX(18px); }
+    .grade-midias { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px,1fr)); gap:10px; margin:12px 0; }
+    .midia-item { position:relative; border-radius:10px; overflow:hidden; background:var(--muted); aspect-ratio:1; }
+    .midia-item img, .midia-item video { width:100%; height:100%; object-fit:cover; display:block; }
+    .midia-item .acoes { position:absolute; left:0; right:0; bottom:0; display:flex; gap:4px; padding:4px; background:linear-gradient(transparent, rgba(0,0,0,.7)); }
+    .midia-item .acoes button { flex:1; border:0; border-radius:6px; padding:4px 2px; font-size:11px; font-weight:700; cursor:pointer; background:rgba(255,255,255,.92); }
+    .midia-item .tag { position:absolute; top:6px; left:6px; background:rgba(18,22,29,.75); color:#fff; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:999px; }
+    .area-envio { border:2px dashed var(--input); border-radius:12px; padding:16px; text-align:center; color:var(--text-muted); }
+    .modal-fundo { display:none; position:fixed; inset:0; background:rgba(18,23,43,0.45); align-items:center; justify-content:center; z-index:50; }
+    .modal-caixa { background:#fff; border-radius:8px; width:680px; max-width:96vw; max-height:92vh; overflow-y:auto; padding:24px; }
+    .linha-link { display:flex; gap:8px; align-items:center; background:var(--accent-soft); border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:13px; }
+    .linha-link code { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--accent-soft-text); font-weight:700; }
+</style>
+</head>
+<body>
+<div class="app">
+
+    <aside class="sidebar">
+        <div class="brand"><span class="mark">忍</span> Strock Phone</div>
+        <div class="nav-section-label">Principal</div>
+        <a href="index.html" class="nav-item"><span class="icon">▤</span> Dashboard</a>
+        <a href="agenda.html" class="nav-item"><span class="icon">📅</span> Agenda</a>
+        <a href="pedidos.html" class="nav-item"><span class="icon">🧾</span> Pedidos de venda</a>
+        <a href="compras.html" class="nav-item"><span class="icon">📥</span> Compras</a>
+        <a href="relatorios.html" class="nav-item"><span class="icon">📊</span> Relatórios</a>
+        <div class="nav-section-label">Cadastros</div>
+        <a href="produtos.html" class="nav-item"><span class="icon">📦</span> Estoque</a>
+        <a href="catalogo-gestao.html" class="nav-item active"><span class="icon">🛍</span> Catálogo</a>
+        <a href="produtos-pai.html" class="nav-item"><span class="icon">🗂</span> Produtos pai</a>
+        <a href="clientes.html" class="nav-item"><span class="icon">👤</span> Clientes</a>
+        <a href="fornecedores.html" class="nav-item"><span class="icon">🚚</span> Fornecedores</a>
+        <div class="sidebar-footer">
+            <div id="usuario-logado" style="color:#fff; font-weight:600; margin-bottom:8px; font-size:13px;"></div>
+            <a href="minha-conta.html" style="display:block; margin-bottom:8px;">Trocar minha senha</a>
+            <a href="#" class="sair-link" onclick="logout()">Sair</a>
+        </div>
+    </aside>
+
+    <div class="main">
+        <div class="topbar">
+            <div>
+                <div class="page-title">Catálogo</div>
+                <div class="page-subtitle">Link para o cliente ver os aparelhos, com fotos, vídeo e preço, e reservar</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-secondary somente-admin" onclick="abrirConfig()">⚙ Configurar</button>
+                <a class="btn btn-secondary" href="/catalogo" target="_blank" rel="noopener">👁 Ver como cliente</a>
+                <button class="btn btn-primary" id="btn-copiar-geral" onclick="copiarLink('', this)">🔗 Copiar link</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="linha-link">
+                <span>Link do catálogo:</span>
+                <code id="link-geral"></code>
+            </div>
+
+            <div class="abas">
+                <button class="aba ativa" id="aba-aparelhos" onclick="trocarAba('aparelhos')">Aparelhos</button>
+                <button class="aba" id="aba-reservas" onclick="trocarAba('reservas')">Reservas <span class="contagem" id="contagem-reservas" style="display:none;"></span></button>
+            </div>
+
+            <!-- ABA APARELHOS -->
+            <div id="painel-aparelhos">
+                <div class="search-bar">
+                    <input type="text" id="busca" placeholder="Buscar aparelho...">
+                    <select id="filtro" style="width:220px;">
+                        <option value="">Todos</option>
+                        <option value="publicados">Publicados no catálogo</option>
+                        <option value="ocultos">Fora do catálogo</option>
+                        <option value="sem-foto">Sem foto</option>
+                    </select>
+                </div>
+                <div class="panel">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th></th>
+                                <th>Produto</th>
+                                <th class="text-right">Qtd.</th>
+                                <th class="text-right">Preço</th>
+                                <th>Fotos / vídeos</th>
+                                <th>No catálogo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-aparelhos"><tr><td colspan="7" class="text-muted">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ABA RESERVAS -->
+            <div id="painel-reservas" style="display:none;">
+                <div class="search-bar">
+                    <select id="filtro-reservas" style="width:240px;">
+                        <option value="abertas">Abertas (pendentes e confirmadas)</option>
+                        <option value="">Todas</option>
+                        <option value="pendente">Pendentes</option>
+                        <option value="confirmada">Confirmadas</option>
+                        <option value="concluida">Concluídas (vendido)</option>
+                        <option value="cancelada">Canceladas</option>
+                    </select>
+                </div>
+                <div class="panel">
+                    <table>
+                        <thead>
+                            <tr><th>Quando</th><th>Aparelho</th><th>Cliente</th><th>Status</th><th></th></tr>
+                        </thead>
+                        <tbody id="tabela-reservas"><tr><td colspan="5" class="text-muted">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: fotos, vídeos e descrição de um aparelho -->
+<div id="modal-midias" class="modal-fundo">
+    <div class="modal-caixa">
+        <div class="flex-between" style="margin-bottom:6px;">
+            <h3 style="font-size:16px;" id="titulo-midias">Fotos e vídeos</h3>
+            <span style="cursor:pointer; color:#6B7080;" onclick="fecharMidias()">✕</span>
+        </div>
+        <div class="text-muted" style="font-size:12.5px;">Até 12 fotos e 3 vídeos (máx. 30 MB cada). A primeira foto é a capa. Ao enviar a primeira foto, o aparelho já aparece no catálogo.</div>
+
+        <div class="grade-midias" id="grade-midias"></div>
+
+        <div class="area-envio">
+            <input type="file" id="arquivos" accept="image/*,video/*" multiple style="display:none;">
+            <button class="btn btn-secondary" onclick="document.getElementById('arquivos').click()">📷 Escolher fotos / vídeo</button>
+            <div id="status-envio" style="margin-top:8px; font-size:12.5px;"></div>
+        </div>
+
+        <div class="form-group" style="margin-top:16px;">
+            <label>Descrição para o cliente (opcional)</label>
+            <textarea id="descricao" rows="3" maxlength="1000" placeholder="Ex.: Aparelho conservado, acompanha caixa e cabo. Película aplicada."></textarea>
+            <span class="text-muted" style="font-size:12px;">Aparece no catálogo. As observações internas do estoque nunca são mostradas ao cliente.</span>
+        </div>
+        <div class="flex-between mt-16">
+            <button class="btn btn-secondary" onclick="fecharMidias()">Fechar</button>
+            <button class="btn btn-primary" onclick="salvarDescricao()">Salvar descrição</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: configurações do catálogo (admin) -->
+<div id="modal-config" class="modal-fundo">
+    <div class="modal-caixa" style="width:520px;">
+        <div class="flex-between" style="margin-bottom:18px;">
+            <h3 style="font-size:16px;">Configurar catálogo</h3>
+            <span style="cursor:pointer; color:#6B7080;" onclick="fecharConfig()">✕</span>
+        </div>
+        <form id="form-config">
+            <div class="form-grid">
+                <div class="form-group full"><label>Nome da loja</label><input type="text" id="c-nome" maxlength="80"></div>
+                <div class="form-group full"><label>WhatsApp da loja (com DDD)</label><input type="text" id="c-whatsapp" placeholder="(11) 99999-9999"></div>
+                <div class="form-group full"><label>Endereço (aparece no catálogo)</label><input type="text" id="c-endereco" maxlength="200"></div>
+                <div class="form-group full"><label>Frase no topo</label><input type="text" id="c-mensagem" maxlength="200"></div>
+                <div class="form-group full">
+                    <label>Horas que a reserva fica valendo</label>
+                    <input type="number" id="c-horas" min="1" max="168" value="24">
+                    <span class="text-muted" style="font-size:12px;">Passado esse prazo sem você confirmar, o aparelho volta a ficar livre no catálogo.</span>
+                </div>
+            </div>
+            <div class="flex-between mt-16">
+                <button type="button" class="btn btn-secondary" onclick="fecharConfig()">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/catalogo-gestao.js"></script>
+</body>
+</html>

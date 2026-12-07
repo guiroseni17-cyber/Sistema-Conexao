@@ -21,6 +21,11 @@ cadastrado automaticamente no estoque, já com os dados preenchidos.
   pagamento (pendente / parcial / pago) e o quanto está em aberto com cada fornecedor.
 - **Relatórios**: vendas e lucro estimado por período, produtos mais vendidos, vendas
   por forma de pagamento, vendas por vendedor, e total comprado/em aberto por fornecedor.
+- **Catálogo online**: link público (`seusite.com/catalogo`) para o cliente ver os aparelhos em loja
+  com fotos, vídeo e preço, e **reservar** pelo celular. Na tela **Catálogo** do sistema você publica
+  cada aparelho, envia fotos/vídeos, escreve uma descrição e acompanha as reservas
+  (confirmar, marcar como vendido ou cancelar). Reserva não confirmada vence sozinha (24 h por padrão)
+  e o aparelho volta a ficar livre. Custo, IMEI, serial e observações internas nunca aparecem para o cliente.
 - **Dashboard**: faturamento do dia, pedidos do dia, alertas de estoque baixo e quanto
   está em aberto com fornecedores.
 

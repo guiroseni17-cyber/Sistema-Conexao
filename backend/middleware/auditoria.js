@@ -20,6 +20,7 @@ function agoraBrasilia() {
 function limpar(v, nivel = 0) {
     if (v === null || v === undefined) return v;
     if (v instanceof Date) return v.toISOString();
+    if (Buffer.isBuffer(v)) return `[arquivo de ${Math.round(v.length / 1024)} KB]`; // foto/vídeo do catálogo
     if (typeof v === 'string') return v.length > 400 ? v.slice(0, 400) + '…' : v;
     if (typeof v !== 'object') return v;
     if (nivel > 5) return '[...]';
@@ -120,6 +121,21 @@ function textoMudancas(mud, max = 6) {
 // m = método, re = rota (o 1º grupo é o id), tabela = para tirar antes/depois
 
 const REGRAS = [
+    // Catálogo online
+    { m: 'POST', re: /^\/catalogo-admin\/produtos\/(\d+)\/midias$/, area: 'Catálogo', acao: 'catalogo.midia_enviar', entidade: 'produto',
+      desc: c => `Enviou ${c.resp?.tipo === 'video' ? 'um vídeo' : 'uma foto'} do produto #${c.id} para o catálogo` },
+    { m: 'DELETE', re: /^\/catalogo-admin\/midias\/(\d+)$/, area: 'Catálogo', acao: 'catalogo.midia_remover', entidade: 'midia',
+      desc: c => `Removeu a foto/vídeo #${c.id} do catálogo` },
+    { m: 'PUT', re: /^\/catalogo-admin\/midias\/(\d+)\/capa$/, area: 'Catálogo', acao: 'catalogo.capa', entidade: 'midia',
+      desc: c => `Definiu a foto #${c.id} como capa no catálogo` },
+    { m: 'PUT', re: /^\/catalogo-admin\/produtos\/(\d+)$/, area: 'Catálogo', acao: 'catalogo.produto', entidade: 'produto',
+      desc: c => c.body?.no_catalogo === undefined ? `Editou a descrição do produto #${c.id} no catálogo`
+          : `${c.body.no_catalogo ? 'Publicou' : 'Tirou do catálogo'} o produto #${c.id}` },
+    { m: 'PUT', re: /^\/catalogo-admin\/reservas\/(\d+)\/status$/, area: 'Catálogo', acao: 'catalogo.reserva_status', entidade: 'reserva',
+      desc: c => `Marcou a reserva #${c.id} como "${c.body?.status || ''}"` },
+    { m: 'PUT', re: /^\/catalogo-admin\/config$/, area: 'Catálogo', acao: 'catalogo.config', entidade: 'catalogo', semId: true,
+      desc: () => 'Alterou as configurações do catálogo' },
+
     // Pedidos
     { m: 'POST', re: /^\/pedidos$/, area: 'Pedidos', acao: 'pedido.criar', entidade: 'pedido', tabela: 'pedidos',
       desc: c => `${c.depois?.status === 'aberto' ? 'Agendou' : 'Abriu'} o pedido #${c.id}` +
@@ -214,7 +230,7 @@ const REGRAS = [
 const AREA_POR_PREFIXO = {
     pedidos: 'Pedidos', produtos: 'Estoque', pais: 'Produtos pai', modelos: 'Produtos pai', clientes: 'Clientes',
     fornecedores: 'Fornecedores', compras: 'Compras', usuarios: 'Equipe', metas: 'Metas', financeiro: 'Financeiro',
-    relatorios: 'Relatórios'
+    relatorios: 'Relatórios', 'catalogo-admin': 'Catálogo'
 };
 
 function acharRegra(metodo, rota) {
