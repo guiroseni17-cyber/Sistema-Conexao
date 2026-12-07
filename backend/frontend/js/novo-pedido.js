@@ -462,7 +462,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("upTituloTxt").textContent = p.nome;
         upManualCampos.style.display = "none";
         etapaUpgrade("dados");
-        document.getElementById("upCompra").focus();
+        document.getElementById("upImei").focus();
     }
 
     function limparUpgrade() {
@@ -470,6 +470,7 @@ document.addEventListener("DOMContentLoaded", () => {
         cardUpgrade.querySelectorAll("select").forEach(el => el.disabled = false);
         document.getElementById("upCondicao").value = "seminovo_bom";
         document.getElementById("upGarantia").value = "3 meses";
+        document.getElementById("upOpcoes").open = false;
         document.getElementById("upDesconto").value = "";
         document.getElementById("upAbate").textContent = brl(0);
         document.getElementById("avisoUpgrade").style.display = "none";

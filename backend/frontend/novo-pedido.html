@@ -63,6 +63,9 @@
         .up-x { background: none; border: none; font-size: 16px; color: #777; cursor: pointer; }
         .up-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
         .up-grid2 { grid-template-columns: repeat(2, 1fr); margin-bottom: 0; }
+        .up-grid3 { grid-template-columns: repeat(3, 1fr); }
+        .up-opcoes { margin-top: 12px; }
+        .up-opcoes summary { cursor: pointer; font-size: 13px; color: #555; margin-bottom: 12px; }
         .up-span2 { grid-column: span 2; }
         .up-campo { display: flex; flex-direction: column; }
         .up-campo label { font-size: 13px; font-weight: bold; color: #444; margin-bottom: 5px; }
@@ -71,7 +74,7 @@
         .up-erro { color: #dc3545; font-size: 12px; margin-top: 4px; }
         .up-assistente { border: 1px solid #dbe6f1; border-radius: 8px; padding: 10px 14px 14px; margin: 0; }
         .up-assistente legend { font-size: 13px; color: #444; padding: 0 6px; }
-        @media (max-width: 800px) { .up-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 800px) { .up-grid, .up-grid3 { grid-template-columns: repeat(2, 1fr); } }
 
         /* ===== Layout reorganizado (grade, sem sobreposição) ===== */
         .venda .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 18px; margin-bottom: 16px; }
@@ -364,68 +367,75 @@
                             </div>
                         </div>
 
-                        <div class="up-grid">
+                        <!-- Modelo, cor, capacidade e estado (novo/seminovo) já vêm da variação escolhida na lista -->
+                        <div class="up-grid up-grid3">
                             <div class="up-campo">
-                                <label for="upCompra">Preço de Compra</label>
-                                <input type="number" id="upCompra" step="0.01" min="0" placeholder="Preço">
-                                <div id="upCompraErro" class="up-erro" style="display:none;">O preço é obrigatório</div>
-                            </div>
-                            <div class="up-campo">
-                                <label for="upDesconto">Desconto</label>
-                                <input type="number" id="upDesconto" step="0.01" min="0" placeholder="R$ 0,00">
-                            </div>
-                            <div class="up-campo">
-                                <label for="upGarantia">Garantia</label>
-                                <select id="upGarantia">
-                                    <option value="Sem garantia">Sem garantia</option>
-                                    <option value="1 mês">1 mês</option>
-                                    <option value="3 meses" selected>3 meses</option>
-                                    <option value="6 meses">6 meses</option>
-                                    <option value="12 meses">12 meses</option>
-                                </select>
-                            </div>
-                            <div class="up-campo">
-                                <label for="upBateria">Bateria</label>
-                                <input type="number" id="upBateria" min="0" max="100" step="1" placeholder="%">
-                            </div>
-                            <div class="up-campo">
-                                <label for="upImei">IMEI 1</label>
+                                <label for="upImei">IMEI</label>
                                 <div class="imei-linha">
                                     <input type="text" id="upImei" placeholder="14892...">
                                     <button type="button" class="btn btn-secondary btn-sm" title="Abre o site de consulta e copia o IMEI para colar" onclick="consultarImei(document.getElementById('upImei').value, this)">Consultar</button>
                                 </div>
                             </div>
                             <div class="up-campo">
-                                <label for="upImei2">IMEI 2</label>
-                                <div class="imei-linha">
-                                    <input type="text" id="upImei2" placeholder="12785...">
-                                    <button type="button" class="btn btn-secondary btn-sm" title="Abre o site de consulta e copia o IMEI para colar" onclick="consultarImei(document.getElementById('upImei2').value, this)">Consultar</button>
-                                </div>
+                                <label for="upCompra">Valor que entrou (R$)</label>
+                                <input type="number" id="upCompra" step="0.01" min="0" placeholder="Preço">
+                                <div id="upCompraErro" class="up-erro" style="display:none;">O preço é obrigatório</div>
                             </div>
                             <div class="up-campo">
-                                <label for="upSerial">Serial</label>
-                                <input type="text" id="upSerial" placeholder="XKFHE...">
+                                <label for="upBateria">Bateria (%)</label>
+                                <input type="number" id="upBateria" min="0" max="100" step="1" placeholder="%">
                             </div>
                         </div>
 
-                        <fieldset class="up-assistente">
-                            <legend>Assistente de Venda</legend>
-                            <div class="up-grid up-grid2">
-                                <div class="up-campo">
-                                    <label for="upVenda">Preço de Venda Varejo</label>
-                                    <input type="number" id="upVenda" step="0.01" min="0" placeholder="Opcional">
-                                </div>
-                                <div class="up-campo">
-                                    <label for="upVendaAtacado">Preço de Venda Atacado</label>
-                                    <input type="number" id="upVendaAtacado" step="0.01" min="0" placeholder="Opcional">
-                                </div>
-                            </div>
-                        </fieldset>
-
-                        <div class="up-campo" style="margin-top:12px;">
-                            <label for="upObs">Observações do aparelho</label>
+                        <div class="up-campo">
+                            <label for="upObs">Observações / condição especial</label>
                             <textarea id="upObs" rows="2" placeholder="Ex: tela com riscos, sem caixa..."></textarea>
                         </div>
+
+                        <!-- Campos que quase nunca mudam: ficam recolhidos para não atrapalhar -->
+                        <details id="upOpcoes" class="up-opcoes">
+                            <summary>Mais opções (desconto, garantia, IMEI 2, serial, preço de venda)</summary>
+                            <div class="up-grid">
+                                <div class="up-campo">
+                                    <label for="upDesconto">Desconto</label>
+                                    <input type="number" id="upDesconto" step="0.01" min="0" placeholder="R$ 0,00">
+                                </div>
+                                <div class="up-campo">
+                                    <label for="upGarantia">Garantia</label>
+                                    <select id="upGarantia">
+                                        <option value="Sem garantia">Sem garantia</option>
+                                        <option value="1 mês">1 mês</option>
+                                        <option value="3 meses" selected>3 meses</option>
+                                        <option value="6 meses">6 meses</option>
+                                        <option value="12 meses">12 meses</option>
+                                    </select>
+                                </div>
+                                <div class="up-campo">
+                                    <label for="upImei2">IMEI 2</label>
+                                    <div class="imei-linha">
+                                        <input type="text" id="upImei2" placeholder="12785...">
+                                        <button type="button" class="btn btn-secondary btn-sm" title="Abre o site de consulta e copia o IMEI para colar" onclick="consultarImei(document.getElementById('upImei2').value, this)">Consultar</button>
+                                    </div>
+                                </div>
+                                <div class="up-campo">
+                                    <label for="upSerial">Serial</label>
+                                    <input type="text" id="upSerial" placeholder="XKFHE...">
+                                </div>
+                            </div>
+                            <fieldset class="up-assistente">
+                                <legend>Assistente de Venda</legend>
+                                <div class="up-grid up-grid2">
+                                    <div class="up-campo">
+                                        <label for="upVenda">Preço de Venda Varejo</label>
+                                        <input type="number" id="upVenda" step="0.01" min="0" placeholder="Opcional">
+                                    </div>
+                                    <div class="up-campo">
+                                        <label for="upVendaAtacado">Preço de Venda Atacado</label>
+                                        <input type="number" id="upVendaAtacado" step="0.01" min="0" placeholder="Opcional">
+                                    </div>
+                                </div>
+                            </fieldset>
+                        </details>
 
                         <p class="upgrade-dica" style="margin-top:10px;">
                             Abate do pedido: <strong id="upAbate">R$ 0,00</strong> (preço de compra − desconto). Esse valor também vira o custo do aparelho no estoque.
