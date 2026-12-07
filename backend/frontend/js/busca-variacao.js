@@ -99,8 +99,8 @@
                 const vazio = document.createElement('div');
                 vazio.className = 'vb-vazio';
                 vazio.textContent = palavras.length
-                    ? 'Nenhuma variação encontrada. Tente menos palavras (ex: "15 pro 256").'
-                    : 'Nenhuma variação cadastrada nos produtos pai.';
+                    ? (opcoes.textoNaoEncontrado || 'Nenhuma variação encontrada. Tente menos palavras (ex: "15 pro 256").')
+                    : (opcoes.textoVazio || 'Nenhuma variação cadastrada nos produtos pai.');
                 lista.appendChild(vazio);
                 return;
             }
@@ -113,7 +113,7 @@
 
                 const thumb = document.createElement('span');
                 thumb.className = 'vb-thumb';
-                thumb.innerHTML = SVG_FOTO;
+                thumb.innerHTML = opcoes.icone || SVG_FOTO;
 
                 const nome = document.createElement('span');
                 nome.className = 'vb-nome';

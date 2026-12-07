@@ -33,6 +33,13 @@ async function recarregarFornecedores(selecionarId) {
     if (selecionarId) selectFornecedor.value = selecionarId;
 }
 
+// Checkbox "Cliente": escolhe entre os clientes cadastrados e registra o escolhido como fornecedor
+ligarFornecedorCliente({
+    select: document.getElementById('fornecedor_id'),
+    ocultar: document.getElementById('fornecedor_id').parentElement,
+    recarregar: (id) => recarregarFornecedores(id)
+});
+
 function abrirModalNovoFornecedor() {
     document.getElementById('form-novo-fornecedor').reset();
     document.getElementById('modal-novo-fornecedor').style.display = 'flex';

@@ -87,6 +87,7 @@ const api = {
         listar: (params = '') => apiRequest(`/fornecedores${params}`),
         buscar: (id) => apiRequest(`/fornecedores/${id}`),
         criar: (dados) => apiRequest('/fornecedores', { method: 'POST', body: JSON.stringify(dados) }),
+        deCliente: (clienteId) => apiRequest('/fornecedores/de-cliente', { method: 'POST', body: JSON.stringify({ cliente_id: clienteId }) }),
         editar: (id, dados) => apiRequest(`/fornecedores/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
         remover: (id) => apiRequest(`/fornecedores/${id}`, { method: 'DELETE' })
     },

@@ -7,6 +7,7 @@ const controller = require('../controllers/supplierController');
 router.use(apenasAdmin);
 
 router.get('/', controller.listar);
+router.post('/de-cliente', controller.deCliente);
 router.get('/:id', controller.buscarPorId);
 router.post('/', controller.criar);
 router.put('/:id', controller.editar);

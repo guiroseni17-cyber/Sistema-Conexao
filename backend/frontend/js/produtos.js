@@ -75,6 +75,12 @@ async function carregarFornecedoresEntrada(selecionarId) {
     sel.value = selecionarId ? String(selecionarId) : '';
 }
 
+// Checkbox "Cliente": escolhe entre os clientes cadastrados e registra o escolhido como fornecedor
+const fornecedorCliente = ligarFornecedorCliente({
+    select: document.getElementById('p-fornecedor'),
+    recarregar: (id) => carregarFornecedoresEntrada(id)
+});
+
 // ---------- Entrada manual a partir de um produto pai ----------
 let variacoesCatalogo = []; // lista plana de variações dos produtos pai — só referência, não é estoque
 let buscaEntrada = null;    // controle da busca por digitação
@@ -133,6 +139,7 @@ async function abrirModalProduto() {
     form.dataset.modeloBaseId = '';
     document.getElementById('titulo-modal-produto').textContent = 'Entrada manual';
     document.getElementById('p-pai-box').style.display = '';
+    fornecedorCliente.resetar();
     document.getElementById('p-opcoes').open = true;
     document.getElementById('modal-produto').style.display = 'flex';
     await Promise.all([carregarCatalogoPais(), carregarFornecedoresEntrada()]);
@@ -186,6 +193,7 @@ async function editarProduto(id) {
     document.getElementById('titulo-modal-produto').textContent = 'Editar produto';
     document.getElementById('p-pai-box').style.display = 'none';
     document.getElementById('p-opcoes').open = true;
+    fornecedorCliente.resetar();
     await carregarFornecedoresEntrada(p.fornecedor_id);
     document.getElementById('modal-produto').style.display = 'flex';
 }
