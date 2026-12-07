@@ -1,6 +1,44 @@
 const db = require('../config/db');
 const { normalizarCategoria } = require('../utils/categorias');
 
+// Erro de regra de negócio: devolve 400 com a mensagem para a tela mostrar
+function negocio(mensagem) {
+    const e = new Error(mensagem);
+    e.statusCode = 400;
+    return e;
+}
+
+const MSG_IMEI = 'Todo iPhone precisa ter pelo menos o IMEI 1 para entrar no estoque.';
+
+// Lê e valida os campos de aparelho de um item da compra:
+// IMEI 1, IMEI 2, número de série, bateria e observações do aparelho.
+function lerCamposAparelho(item) {
+    const vazio = v => v === undefined || v === null || String(v).trim() === '';
+    const texto = v => (vazio(v) ? null : String(v).trim());
+
+    let bateria = null;
+    if (!vazio(item.bateria)) {
+        bateria = Number(item.bateria);
+        if (isNaN(bateria) || bateria < 0 || bateria > 100) {
+            throw negocio('A bateria deve ser um valor entre 0 e 100%');
+        }
+    }
+    const imei = texto(item.imei);
+    const imei2 = texto(item.imei2);
+    if (imei && imei2 && imei === imei2) throw negocio('IMEI 1 e IMEI 2 não podem ser iguais');
+    return { imei, imei2, numero_serie: texto(item.numero_serie), bateria, observacoes: texto(item.observacoes) };
+}
+
+// Algum dos IMEIs já está em outro produto ativo?
+async function imeiJaCadastrado(connection, imei, imei2) {
+    const imeis = [imei, imei2].filter(Boolean);
+    if (!imeis.length) return null;
+    const [dup] = await connection.query(
+        'SELECT imei, imei2 FROM produtos WHERE ativo = TRUE AND (imei IN (?) OR imei2 IN (?)) LIMIT 1', [imeis, imeis]
+    );
+    return dup.length > 0 ? imeis.find(i => i === dup[0].imei || i === dup[0].imei2) : null;
+}
+
 exports.listar = async (req, res) => {
     try {
         const [rows] = await db.query(`
@@ -116,24 +154,26 @@ exports.criar = async (req, res) => {
                     throw new Error(`Modelo base id ${item.modelo_base_id} não encontrado`);
                 }
                 const m = modelos[0];
-                const imei = item.imei ? String(item.imei).trim() : null;
-
-                if (imei) {
-                    // Aparelho com IMEI é unidade única
-                    if (quantidade !== 1) {
-                        throw new Error('Item com IMEI deve ter quantidade 1');
-                    }
-                    const [dup] = await connection.query(
-                        'SELECT id FROM produtos WHERE imei = ? AND ativo = TRUE', [imei]
-                    );
-                    if (dup.length > 0) {
-                        throw new Error(`Já existe um produto ativo com o IMEI ${imei}`);
-                    }
+                const campos = lerCamposAparelho(item);
+                const imei = campos.imei;
+                if (m.categoria === 'iphone' && !imei) {
+                    throw negocio(`${MSG_IMEI} (${m.nome})`);
                 }
 
-                // Sem IMEI: se esse modelo já virou produto antes, só repõe a quantidade
+                // Aparelho com IMEI/serial é unidade única
+                if ((imei || campos.imei2 || campos.numero_serie) && quantidade !== 1) {
+                    throw negocio('Item com IMEI ou número de série deve ter quantidade 1');
+                }
+                const repetido = await imeiJaCadastrado(connection, imei, campos.imei2);
+                if (repetido) {
+                    throw negocio(`Já existe um produto ativo com o IMEI ${repetido}`);
+                }
+
+                // Sem dado de unidade (IMEI, serial, bateria, observação): se esse modelo já virou
+                // produto antes, só repõe a quantidade. Com dado de unidade, cria um item próprio.
+                const unidadeUnica = imei || campos.imei2 || campos.numero_serie || campos.bateria !== null || campos.observacoes;
                 let existente = [];
-                if (!imei) {
+                if (!unidadeUnica) {
                     [existente] = await connection.query(
                         'SELECT id FROM produtos WHERE modelo_base_id = ? AND ativo = TRUE AND imei IS NULL ORDER BY id LIMIT 1 FOR UPDATE',
                         [m.id]
@@ -143,15 +183,17 @@ exports.criar = async (req, res) => {
                 if (existente.length > 0) {
                     produtoId = existente[0].id;
                     await connection.query(
-                        'UPDATE produtos SET quantidade = quantidade + ?, preco_custo = ? WHERE id = ?',
-                        [quantidade, precoCusto, produtoId]
+                        'UPDATE produtos SET quantidade = quantidade + ?, preco_custo = ?, fornecedor_id = ? WHERE id = ?',
+                        [quantidade, precoCusto, fornecedor_id, produtoId]
                     );
                 } else {
                     const precoVenda = Number(item.preco_venda) > 0 ? Number(item.preco_venda) : Number(m.preco_venda || 0);
                     const [novoProduto] = await connection.query(
-                        `INSERT INTO produtos (nome, categoria, marca, modelo, imei, condicao, quantidade, estoque_minimo, preco_custo, preco_venda, origem, modelo_base_id)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, IF(? IN ('acessorio', 'blindagem'), 2, 0), ?, ?, 'compra', ?)`,
-                        [m.nome, m.categoria, m.marca, m.modelo, imei, m.condicao, quantidade, m.categoria, precoCusto, precoVenda, m.id]
+                        `INSERT INTO produtos (nome, categoria, marca, modelo, imei, imei2, numero_serie, bateria, condicao, quantidade, estoque_minimo,
+                                               preco_custo, preco_venda, origem, observacoes, modelo_base_id, fornecedor_id)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, IF(? IN ('acessorio', 'blindagem'), 2, 0), ?, ?, 'compra', ?, ?, ?)`,
+                        [m.nome, m.categoria, m.marca, m.modelo, imei, campos.imei2, campos.numero_serie, campos.bateria, m.condicao, quantidade, m.categoria,
+                         precoCusto, precoVenda, campos.observacoes, m.id, fornecedor_id]
                     );
                     produtoId = novoProduto.insertId;
                 }
@@ -159,26 +201,42 @@ exports.criar = async (req, res) => {
                 // Repondo um produto que já existe: soma a quantidade e
                 // atualiza o custo para o valor mais recente pago.
                 const [existe] = await connection.query(
-                    'SELECT id FROM produtos WHERE id = ? FOR UPDATE', [produtoId]
+                    'SELECT id, nome, categoria FROM produtos WHERE id = ? FOR UPDATE', [produtoId]
                 );
                 if (existe.length === 0) {
-                    throw new Error(`Produto id ${produtoId} não encontrado`);
+                    throw negocio(`Produto id ${produtoId} não encontrado`);
+                }
+                if (existe[0].categoria === 'iphone') {
+                    throw negocio(`${MSG_IMEI} Para ${existe[0].nome}, dê entrada pelo produto pai ou como produto avulso, informando o IMEI.`);
                 }
                 await connection.query(
-                    'UPDATE produtos SET quantidade = quantidade + ?, preco_custo = ? WHERE id = ?',
-                    [quantidade, precoCusto, produtoId]
+                    'UPDATE produtos SET quantidade = quantidade + ?, preco_custo = ?, fornecedor_id = ? WHERE id = ?',
+                    [quantidade, precoCusto, fornecedor_id, produtoId]
                 );
             } else {
                 // Produto novo, cadastrado direto pela compra
                 if (!item.nome) {
-                    throw new Error('Item sem produto existente precisa ter um nome para ser cadastrado');
+                    throw negocio('Item sem produto existente precisa ter um nome para ser cadastrado');
+                }
+                const campos = lerCamposAparelho(item);
+                if (normalizarCategoria(item.categoria) === 'iphone' && !campos.imei) {
+                    throw negocio(`${MSG_IMEI} (${item.nome})`);
+                }
+                if ((campos.imei || campos.imei2 || campos.numero_serie) && quantidade !== 1) {
+                    throw negocio('Item com IMEI ou número de série deve ter quantidade 1');
+                }
+                const repetido = await imeiJaCadastrado(connection, campos.imei, campos.imei2);
+                if (repetido) {
+                    throw negocio(`Já existe um produto ativo com o IMEI ${repetido}`);
                 }
                 const [novoProduto] = await connection.query(
-                    `INSERT INTO produtos (nome, categoria, marca, modelo, imei, condicao, quantidade, preco_custo, preco_venda, origem)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'compra')`,
+                    `INSERT INTO produtos (nome, categoria, marca, modelo, imei, imei2, numero_serie, bateria, condicao, quantidade,
+                                           preco_custo, preco_venda, origem, observacoes, fornecedor_id)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'compra', ?, ?)`,
                     [
                         item.nome, normalizarCategoria(item.categoria), item.marca || null, item.modelo || null,
-                        item.imei || null, item.condicao || 'novo', quantidade, precoCusto, item.preco_venda || 0
+                        campos.imei, campos.imei2, campos.numero_serie, campos.bateria, item.condicao || 'novo', quantidade,
+                        precoCusto, item.preco_venda || 0, campos.observacoes, fornecedor_id
                     ]
                 );
                 produtoId = novoProduto.insertId;
@@ -206,6 +264,7 @@ exports.criar = async (req, res) => {
         });
     } catch (err) {
         await connection.rollback();
+        if (err.statusCode) return res.status(err.statusCode).json({ erro: err.message });
         res.status(500).json({ erro: 'Erro ao registrar compra', detalhe: err.message });
     } finally {
         connection.release();

@@ -9,6 +9,8 @@ const COLUNAS = [
     ['produtos', 'garantia', 'VARCHAR(30) NULL'],
     ['produtos', 'preco_venda_atacado', 'DECIMAL(10,2) NULL'],
     ['produtos', 'modelo_base_id', 'INT NULL'],
+    // Fornecedor de onde o aparelho veio (preenchido na Compra e na Entrada manual)
+    ['produtos', 'fornecedor_id', 'INT NULL'],
     // Catálogo online: só aparece no link público se "no_catalogo" estiver ligado
     ['produtos', 'no_catalogo', 'BOOLEAN NOT NULL DEFAULT FALSE'],
     ['produtos', 'descricao_catalogo', 'TEXT NULL'],

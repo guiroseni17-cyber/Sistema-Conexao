@@ -45,7 +45,7 @@
 
         <div class="content">
             <div class="search-bar">
-                <input type="text" id="busca" placeholder="Buscar por nome, modelo ou IMEI...">
+                <input type="text" id="busca" placeholder="Buscar por nome, modelo, IMEI, série ou fornecedor...">
                 <select id="filtro-categoria" style="width:200px;">
                     <option value="">Todas as categorias</option>
                     <option value="iphone">iPhone</option>
@@ -60,21 +60,25 @@
                 </select>
             </div>
 
-            <div class="panel">
-                <table>
+            <div class="panel tabela-rolagem">
+                <table class="tabela-estoque">
                     <thead>
                         <tr>
                             <th>Produto</th>
-                            <th>Categoria</th>
-                            <th>IMEI</th>
-                            <th>Origem</th>
+                            <th>IMEI 1</th>
+                            <th>IMEI 2</th>
+                            <th>Nº de série</th>
+                            <th class="text-right">Bateria</th>
+                            <th class="col-custo text-right">Custo</th>
+                            <th>Fornecedor / Origem</th>
+                            <th>Observações</th>
                             <th class="text-right">Qtd.</th>
                             <th class="text-right">Preço venda</th>
                             <th></th>
                         </tr>
                     </thead>
                     <tbody id="tabela-produtos">
-                        <tr><td colspan="7" class="text-muted">Carregando...</td></tr>
+                        <tr><td colspan="11" class="text-muted">Carregando...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -101,63 +105,18 @@
                             <option value="">Escolha o produto pai primeiro</option>
                         </select>
                     </div>
-                    <span class="text-muted" style="font-size:12px;">Ao escolher a variação, nome, marca, categoria e preço sugerido são preenchidos pelo catálogo. Se ela já estiver no estoque (sem IMEI), a quantidade é somada.</span>
-                </div>
-                <div class="form-group full">
-                    <label>Nome do produto</label>
-                    <input type="text" id="p-nome" required placeholder="Ex: iPhone 13 128GB">
-                </div>
-                <div class="form-group">
-                    <label>Categoria</label>
-                    <select id="p-categoria">
-                        <option value="iphone">iPhone</option>
-                        <option value="acessorio">Acessórios</option>
-                        <option value="blindagem">Blindagem</option>
-                        <option value="seguro">Seguro</option>
-                    </select>
-                </div>
-                <div class="form-group campo-iphone">
-                    <label>Condição</label>
-                    <select id="p-condicao">
-                        <option value="novo">Novo</option>
-                        <option value="seminovo_excelente">Seminovo - Excelente</option>
-                        <option value="seminovo_bom">Seminovo - Bom</option>
-                        <option value="seminovo_regular">Seminovo - Regular</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Marca</label>
-                    <input type="text" id="p-marca" placeholder="Ex: Apple">
-                </div>
-                <div class="form-group">
-                    <label>Modelo</label>
-                    <input type="text" id="p-modelo" placeholder="Ex: iPhone 13">
+                    <span class="text-muted" style="font-size:12px;">Ao escolher a variação, nome, cor, capacidade, estado e preço sugerido vêm do catálogo. Se ela já estiver no estoque (sem IMEI, série, bateria ou observação), a quantidade é somada.</span>
                 </div>
 
-                <div class="form-group">
-                    <label>Preço de Compra</label>
-                    <input type="number" id="p-compra" step="0.01" min="0" placeholder="Preço">
-                </div>
-                <div class="form-group">
-                    <label>Desconto</label>
-                    <input type="number" id="p-desconto" step="0.01" min="0" placeholder="R$ 0,00">
-                </div>
-                <div class="form-group">
-                    <label>Garantia</label>
-                    <select id="p-garantia">
-                        <option value="Sem garantia">Sem garantia</option>
-                        <option value="1 mês">1 mês</option>
-                        <option value="3 meses" selected>3 meses</option>
-                        <option value="6 meses">6 meses</option>
-                        <option value="12 meses">12 meses</option>
+                <div class="form-group full">
+                    <label>Fornecedor</label>
+                    <select id="p-fornecedor">
+                        <option value="">Não informado</option>
                     </select>
                 </div>
+
                 <div class="form-group campo-iphone">
-                    <label>Bateria</label>
-                    <input type="number" id="p-bateria" min="0" max="100" step="1" placeholder="%">
-                </div>
-                <div class="form-group campo-iphone">
-                    <label>IMEI 1</label>
+                    <label>IMEI 1 <span class="text-muted" style="font-weight:400;">(obrigatório)</span></label>
                     <div class="imei-linha">
                         <input type="text" id="p-imei" placeholder="14892...">
                         <button type="button" class="btn btn-secondary btn-sm" title="Abre o site de consulta e copia o IMEI para colar" onclick="consultarImei(document.getElementById('p-imei').value, this)">Consultar</button>
@@ -171,38 +130,96 @@
                     </div>
                 </div>
                 <div class="form-group campo-iphone">
-                    <label>Serial</label>
+                    <label>Número de série</label>
                     <input type="text" id="p-serial" placeholder="XKFHE...">
+                </div>
+                <div class="form-group campo-iphone">
+                    <label>Bateria (%)</label>
+                    <input type="number" id="p-bateria" min="0" max="100" step="1" placeholder="%">
+                </div>
+                <div class="form-group">
+                    <label>Custo (R$ pago)</label>
+                    <input type="number" id="p-compra" step="0.01" min="0" placeholder="Preço">
                 </div>
                 <div class="form-group">
                     <label>Quantidade</label>
                     <input type="number" id="p-quantidade" value="1" min="0">
                 </div>
-                <div class="form-group">
-                    <label>Estoque mínimo (alerta)</label>
-                    <input type="number" id="p-estoque-minimo" value="2" min="0">
-                </div>
-
-                <fieldset class="assistente-venda full">
-                    <legend>Assistente de Venda</legend>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label>Preço de Venda Varejo</label>
-                            <input type="number" id="p-venda" step="0.01" min="0" placeholder="Opcional">
-                        </div>
-                        <div class="form-group">
-                            <label>Preço de Venda Atacado</label>
-                            <input type="number" id="p-atacado" step="0.01" min="0" placeholder="Opcional">
-                        </div>
-                    </div>
-                </fieldset>
-
                 <div class="form-group full">
-                    <label>Observações do aparelho</label>
+                    <label>Observações / condição especial</label>
                     <textarea id="p-obs" rows="2" placeholder="Ex: tela com riscos, sem caixa..."></textarea>
                 </div>
+
+                <!-- Dados que vêm do catálogo ou quase nunca mudam: recolhidos quando se escolhe uma variação -->
+                <details id="p-opcoes" class="mais-opcoes full" open>
+                    <summary>Mais opções (nome, categoria, estado, marca, modelo, desconto, garantia, estoque mínimo, preços de venda)</summary>
+                    <div class="form-grid">
+                        <div class="form-group full">
+                            <label>Nome do produto</label>
+                            <input type="text" id="p-nome" required placeholder="Ex: iPhone 13 128GB">
+                        </div>
+                        <div class="form-group">
+                            <label>Categoria</label>
+                            <select id="p-categoria">
+                                <option value="iphone">iPhone</option>
+                                <option value="acessorio">Acessórios</option>
+                                <option value="blindagem">Blindagem</option>
+                                <option value="seguro">Seguro</option>
+                            </select>
+                        </div>
+                        <div class="form-group campo-iphone">
+                            <label>Condição</label>
+                            <select id="p-condicao">
+                                <option value="novo">Novo</option>
+                                <option value="seminovo_excelente">Seminovo - Excelente</option>
+                                <option value="seminovo_bom">Seminovo - Bom</option>
+                                <option value="seminovo_regular">Seminovo - Regular</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Marca</label>
+                            <input type="text" id="p-marca" placeholder="Ex: Apple">
+                        </div>
+                        <div class="form-group">
+                            <label>Modelo</label>
+                            <input type="text" id="p-modelo" placeholder="Ex: iPhone 13">
+                        </div>
+                        <div class="form-group">
+                            <label>Desconto</label>
+                            <input type="number" id="p-desconto" step="0.01" min="0" placeholder="R$ 0,00">
+                        </div>
+                        <div class="form-group">
+                            <label>Garantia</label>
+                            <select id="p-garantia">
+                                <option value="Sem garantia">Sem garantia</option>
+                                <option value="1 mês">1 mês</option>
+                                <option value="3 meses" selected>3 meses</option>
+                                <option value="6 meses">6 meses</option>
+                                <option value="12 meses">12 meses</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Estoque mínimo (alerta)</label>
+                            <input type="number" id="p-estoque-minimo" value="2" min="0">
+                        </div>
+                        <fieldset class="assistente-venda full">
+                            <legend>Assistente de Venda</legend>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Preço de Venda Varejo</label>
+                                    <input type="number" id="p-venda" step="0.01" min="0" placeholder="Opcional">
+                                </div>
+                                <div class="form-group">
+                                    <label>Preço de Venda Atacado</label>
+                                    <input type="number" id="p-atacado" step="0.01" min="0" placeholder="Opcional">
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+                </details>
+
                 <p class="text-muted full" style="margin:0; font-size:12.5px;">
-                    Custo no estoque: <strong id="p-custo-info">R$ 0,00</strong> (preço de compra − desconto).
+                    Custo no estoque: <strong id="p-custo-info">R$ 0,00</strong> (custo − desconto).
                 </p>
             </div>
             <div class="flex-between mt-16">

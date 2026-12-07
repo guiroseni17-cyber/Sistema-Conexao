@@ -57,7 +57,8 @@ document.getElementById('form-novo-fornecedor').addEventListener('submit', async
 });
 
 function opcoesProdutos() {
-    return produtosExistentes.map(p =>
+    // iPhone não entra por reposição: cada aparelho precisa do seu IMEI
+    return produtosExistentes.filter(p => p.categoria !== 'iphone').map(p =>
         `<option value="${p.id}" data-custo="${p.preco_custo}">${p.nome}${p.modelo ? ' - ' + p.modelo : ''} (estoque atual: ${p.quantidade})</option>`
     ).join('');
 }
@@ -129,20 +130,7 @@ function adicionarItemCompra(tipoInicial, variacaoId) {
                         </select>
                     </div>
                 </div>
-                <span class="text-muted" style="font-size:12px;">A variação só entra no estoque ao salvar esta compra, e o custo unitário é obrigatório.</span>
-                <div class="form-grid" style="margin-top:10px;">
-                    <div class="form-group">
-                        <label>IMEI (opcional — se informar, a quantidade é 1)</label>
-                        <div class="imei-linha">
-                            <input type="text" id="item-pai-imei-${id}">
-                            <button type="button" class="btn btn-secondary btn-sm" title="Abre o site de consulta e copia o IMEI para colar" onclick="consultarImei(document.getElementById('item-pai-imei-${id}').value, this)">Consultar</button>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>Preço de venda (R$)</label>
-                        <input type="number" id="item-pai-venda-${id}" step="0.01" value="0">
-                    </div>
-                </div>
+                <span class="text-muted" style="font-size:12px;">Nome, cor, capacidade e estado já vêm da variação escolhida. A variação só entra no estoque ao salvar esta compra, e o custo é obrigatório.</span>
             </div>
             <div id="item-novo-${id}" style="display:none;">
                 <div class="form-grid">
@@ -176,27 +164,54 @@ function adicionarItemCompra(tipoInicial, variacaoId) {
                         <label>Modelo</label>
                         <input type="text" id="item-modelo-${id}">
                     </div>
+                </div>
+            </div>
+            <!-- Dados do aparelho: valem para produto do catálogo e para produto avulso -->
+            <div id="item-aparelho-${id}" style="margin-top:10px;">
+                <div class="form-grid form-grid-3">
                     <div class="form-group">
-                        <label>IMEI</label>
+                        <label>IMEI 1 <span class="text-muted" style="font-weight:400;">(obrigatório em iPhone)</span></label>
                         <div class="imei-linha">
-                            <input type="text" id="item-imei-${id}">
+                            <input type="text" id="item-imei-${id}" placeholder="14892...">
                             <button type="button" class="btn btn-secondary btn-sm" title="Abre o site de consulta e copia o IMEI para colar" onclick="consultarImei(document.getElementById('item-imei-${id}').value, this)">Consultar</button>
                         </div>
                     </div>
                     <div class="form-group">
-                        <label>Preço de venda sugerido (R$)</label>
-                        <input type="number" id="item-preco-venda-${id}" step="0.01" value="0">
+                        <label>IMEI 2</label>
+                        <div class="imei-linha">
+                            <input type="text" id="item-imei2-${id}" placeholder="12785...">
+                            <button type="button" class="btn btn-secondary btn-sm" title="Abre o site de consulta e copia o IMEI para colar" onclick="consultarImei(document.getElementById('item-imei2-${id}').value, this)">Consultar</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Número de série</label>
+                        <input type="text" id="item-serial-${id}" placeholder="XKFHE...">
+                    </div>
+                    <div class="form-group">
+                        <label>Bateria (%)</label>
+                        <input type="number" id="item-bateria-${id}" min="0" max="100" step="1" placeholder="%">
                     </div>
                 </div>
+                <div class="form-group">
+                    <label>Observações / condição especial</label>
+                    <textarea id="item-obs-${id}" rows="2" placeholder="Ex: tela com riscos, sem caixa..."></textarea>
+                </div>
+                <details style="margin-bottom:12px;">
+                    <summary style="cursor:pointer; font-size:13px; color:#555;">Mais opções (preço de venda)</summary>
+                    <div class="form-group" style="margin-top:10px; max-width:260px;">
+                        <label>Preço de venda (R$)</label>
+                        <input type="number" id="item-venda-${id}" step="0.01" value="0">
+                    </div>
+                </details>
             </div>
             <div class="form-grid" style="margin-top:4px;">
                 <div class="form-group" style="margin-bottom:0;">
-                    <label>Quantidade</label>
-                    <input type="number" id="item-qtd-${id}" value="1" min="1" onchange="calcularResumoCompra()">
+                    <label>Custo unitário (R$ pago)</label>
+                    <input type="number" id="item-custo-${id}" step="0.01" value="0" onchange="calcularResumoCompra()">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
-                    <label>Custo unitário (R$)</label>
-                    <input type="number" id="item-custo-${id}" step="0.01" value="0" onchange="calcularResumoCompra()">
+                    <label>Quantidade (com IMEI/série é sempre 1)</label>
+                    <input type="number" id="item-qtd-${id}" value="1" min="1" onchange="calcularResumoCompra()">
                 </div>
             </div>
         </div>
@@ -218,7 +233,7 @@ function adicionarItemCompra(tipoInicial, variacaoId) {
 function preencherVariacao(id) {
     const sel = document.getElementById(`item-var-sel-${id}`);
     const venda = sel.selectedOptions[0]?.dataset.venda || 0;
-    document.getElementById(`item-pai-venda-${id}`).value = venda;
+    document.getElementById(`item-venda-${id}`).value = venda;
     document.getElementById(`item-custo-${id}`).value = 0;
     calcularResumoCompra();
 }
@@ -228,6 +243,8 @@ function alternarTipoItemCompra(id) {
     document.getElementById(`item-existente-${id}`).style.display = tipo === 'existente' ? 'block' : 'none';
     document.getElementById(`item-pai-${id}`).style.display = tipo === 'pai' ? 'block' : 'none';
     document.getElementById(`item-novo-${id}`).style.display = tipo === 'novo' ? 'block' : 'none';
+    // Reposição de produto que já existe só precisa de quantidade e custo
+    document.getElementById(`item-aparelho-${id}`).style.display = tipo === 'existente' ? 'none' : 'block';
 }
 
 function preencherCustoAtual(id) {
@@ -249,19 +266,35 @@ function coletarItensCompra() {
     blocos.forEach(bloco => {
         const id = bloco.id.split('-').pop();
         const tipo = document.getElementById(`item-tipo-${id}`).value;
-        const quantidade = Number(document.getElementById(`item-qtd-${id}`).value);
+        let quantidade = Number(document.getElementById(`item-qtd-${id}`).value);
         const preco_custo_unitario = Number(document.getElementById(`item-custo-${id}`).value);
+        const valor = campo => document.getElementById(`${campo}-${id}`).value.trim();
+
+        // Dados do aparelho (catálogo e avulso)
+        const aparelho = () => {
+            const dados = {
+                imei: valor('item-imei') || null,
+                imei2: valor('item-imei2') || null,
+                numero_serie: valor('item-serial') || null,
+                bateria: valor('item-bateria') === '' ? null : Number(valor('item-bateria')),
+                observacoes: valor('item-obs') || null,
+                preco_venda: Number(document.getElementById(`item-venda-${id}`).value || 0)
+            };
+            // Aparelho com IMEI ou número de série é sempre uma unidade
+            if (dados.imei || dados.imei2 || dados.numero_serie) quantidade = 1;
+            return dados;
+        };
 
         if (tipo === 'pai') {
             const variacaoId = document.getElementById(`item-var-sel-${id}`).value;
             if (variacaoId) {
-                const imei = document.getElementById(`item-pai-imei-${id}`).value.trim();
+                const dados = aparelho();
+                const pai = catalogoPais[document.getElementById(`item-pai-sel-${id}`).value];
+                const variacao = pai && pai.variacoes.find(v => String(v.id) === String(variacaoId));
                 itens.push({
-                    modelo_base_id: Number(variacaoId),
-                    imei: imei || null,
-                    preco_venda: Number(document.getElementById(`item-pai-venda-${id}`).value || 0),
-                    quantidade: imei ? 1 : quantidade,
-                    preco_custo_unitario
+                    modelo_base_id: Number(variacaoId), ...dados, quantidade, preco_custo_unitario,
+                    nome_exibicao: variacao ? variacao.nome : '',
+                    precisa_imei: !variacao || variacao.categoria === 'iphone'
                 });
             }
         } else if (tipo === 'existente') {
@@ -272,6 +305,7 @@ function coletarItensCompra() {
         } else {
             const nome = document.getElementById(`item-nome-${id}`).value;
             if (nome) {
+                const dados = aparelho();
                 itens.push({
                     produto_id: null,
                     nome,
@@ -279,9 +313,10 @@ function coletarItensCompra() {
                     condicao: document.getElementById(`item-condicao-${id}`).value,
                     marca: document.getElementById(`item-marca-${id}`).value,
                     modelo: document.getElementById(`item-modelo-${id}`).value,
-                    imei: document.getElementById(`item-imei-${id}`).value,
-                    preco_venda: Number(document.getElementById(`item-preco-venda-${id}`).value || 0),
-                    quantidade, preco_custo_unitario
+                    ...dados,
+                    quantidade, preco_custo_unitario,
+                    nome_exibicao: nome,
+                    precisa_imei: document.getElementById(`item-categoria-${id}`).value === 'iphone'
                 });
             }
         }
@@ -311,6 +346,22 @@ document.getElementById('form-compra').addEventListener('submit', async (e) => {
     const semCusto = itens.find(i => i.modelo_base_id && !(i.preco_custo_unitario > 0));
     if (semCusto) {
         alert('Informe o custo unitário de todas as variações do produto pai. Sem custo, elas não entram no estoque.');
+        return;
+    }
+
+    const semImei = itens.find(i => i.precisa_imei && !i.imei);
+    if (semImei) {
+        alert(`Informe o IMEI 1 de ${semImei.nome_exibicao || 'todo iPhone'}. Nenhum iPhone entra no estoque sem IMEI.`);
+        return;
+    }
+    if (!document.getElementById('fornecedor_id').value) {
+        alert('Escolha o fornecedor da compra.');
+        document.getElementById('fornecedor_id').focus();
+        return;
+    }
+    const bateriaInvalida = itens.find(i => i.bateria !== undefined && i.bateria !== null && (isNaN(i.bateria) || i.bateria < 0 || i.bateria > 100));
+    if (bateriaInvalida) {
+        alert('A bateria deve ser um valor entre 0 e 100%.');
         return;
     }
 

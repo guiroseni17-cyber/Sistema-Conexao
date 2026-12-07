@@ -6,8 +6,9 @@ exports.listar = async (req, res) => {
     try {
         const { busca, categoria } = req.query;
         let sql = `
-            SELECT p.*, pt.pedido_id AS troca_pedido_id, c.nome AS troca_cliente_nome
+            SELECT p.*, f.nome AS fornecedor_nome, pt.pedido_id AS troca_pedido_id, c.nome AS troca_cliente_nome
             FROM produtos p
+            LEFT JOIN fornecedores f ON f.id = p.fornecedor_id
             LEFT JOIN pedido_trocas pt ON pt.produto_id = p.id
             LEFT JOIN pedidos ped ON ped.id = pt.pedido_id
             LEFT JOIN clientes c ON c.id = ped.cliente_id
@@ -16,8 +17,8 @@ exports.listar = async (req, res) => {
         const params = [];
 
         if (busca) {
-            sql += ' AND (p.nome LIKE ? OR p.modelo LIKE ? OR p.imei LIKE ? OR p.imei2 LIKE ? OR p.numero_serie LIKE ?)';
-            params.push(`%${busca}%`, `%${busca}%`, `%${busca}%`, `%${busca}%`, `%${busca}%`);
+            sql += ' AND (p.nome LIKE ? OR p.modelo LIKE ? OR p.imei LIKE ? OR p.imei2 LIKE ? OR p.numero_serie LIKE ? OR f.nome LIKE ?)';
+            params.push(`%${busca}%`, `%${busca}%`, `%${busca}%`, `%${busca}%`, `%${busca}%`, `%${busca}%`);
         }
         if (categoria) {
             sql += ' AND p.categoria = ?';
@@ -26,8 +27,8 @@ exports.listar = async (req, res) => {
         sql += ' ORDER BY (p.quantidade > 0) DESC, p.criado_em DESC';
 
         const [rows] = await db.query(sql, params);
-        // Preço de custo é informação só do administrador
-        if (req.user?.papel !== 'admin') rows.forEach(r => delete r.preco_custo);
+        // Preço de custo e fornecedor são informação só do administrador
+        if (req.user?.papel !== 'admin') rows.forEach(r => { delete r.preco_custo; delete r.fornecedor_id; delete r.fornecedor_nome; });
         res.json(rows);
     } catch (err) {
         res.status(500).json({ erro: 'Erro ao listar produtos', detalhe: err.message });
@@ -39,7 +40,7 @@ exports.buscarPorId = async (req, res) => {
     try {
         const [rows] = await db.query('SELECT * FROM produtos WHERE id = ?', [req.params.id]);
         if (rows.length === 0) return res.status(404).json({ erro: 'Produto não encontrado' });
-        if (req.user?.papel !== 'admin') delete rows[0].preco_custo;
+        if (req.user?.papel !== 'admin') { delete rows[0].preco_custo; delete rows[0].fornecedor_id; }
         res.json(rows[0]);
     } catch (err) {
         res.status(500).json({ erro: 'Erro ao buscar produto', detalhe: err.message });
@@ -76,6 +77,7 @@ function lerCamposDoProduto(b) {
         custo, bateria, imei, imei2,
         numero_serie: texto(b.numero_serie),
         garantia: texto(b.garantia),
+        fornecedor_id: vazio(b.fornecedor_id) ? null : Number(b.fornecedor_id),
         atacado: vazio(b.preco_venda_atacado) ? null : Number(b.preco_venda_atacado)
     };
 }
@@ -126,6 +128,11 @@ exports.criar = async (req, res) => {
         const c = lerCamposDoProduto(req.body);
         if (c.erro) return res.status(400).json({ erro: c.erro });
 
+        // Todo iPhone precisa de pelo menos o IMEI 1 para entrar no estoque
+        if (normalizarCategoria(categoria) === 'iphone' && !c.imei) {
+            return res.status(400).json({ erro: 'Todo iPhone precisa ter pelo menos o IMEI 1 para entrar no estoque.' });
+        }
+
         if (await imeiJaCadastrado(c.imei, c.imei2, null)) {
             return res.status(400).json({ erro: 'Já existe um produto ativo cadastrado com esse IMEI' });
         }
@@ -142,8 +149,8 @@ exports.criar = async (req, res) => {
             if (existente.length > 0) {
                 const produtoId = existente[0].id;
                 await db.query(
-                    'UPDATE produtos SET quantidade = quantidade + ?, preco_custo = IF(? > 0, ?, preco_custo) WHERE id = ?',
-                    [qtd, c.custo, c.custo, produtoId]
+                    'UPDATE produtos SET quantidade = quantidade + ?, preco_custo = IF(? > 0, ?, preco_custo), fornecedor_id = COALESCE(?, fornecedor_id) WHERE id = ?',
+                    [qtd, c.custo, c.custo, c.fornecedor_id, produtoId]
                 );
                 if (qtd > 0) {
                     await db.query(
@@ -167,10 +174,10 @@ exports.criar = async (req, res) => {
         const [result] = await db.query(
             `INSERT INTO produtos
                 (nome, categoria, marca, modelo, imei, imei2, numero_serie, bateria, garantia, condicao,
-                 quantidade, estoque_minimo, preco_custo, preco_venda, preco_venda_atacado, origem, observacoes, modelo_base_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'compra', ?, ?)`,
+                 quantidade, estoque_minimo, preco_custo, preco_venda, preco_venda_atacado, origem, observacoes, modelo_base_id, fornecedor_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'compra', ?, ?, ?)`,
             [nome, categoriaFinal, marca || null, modelo || null, c.imei, c.imei2, c.numero_serie, c.bateria, c.garantia,
-             condicao || 'novo', qtd, minimo, c.custo, preco_venda, c.atacado, observacoes || null, base ? base.id : null]
+             condicao || 'novo', qtd, minimo, c.custo, preco_venda, c.atacado, observacoes || null, base ? base.id : null, c.fornecedor_id]
         );
 
         if (qtd > 0) {
@@ -210,10 +217,10 @@ exports.editar = async (req, res) => {
         await db.query(
             `UPDATE produtos SET nome=?, categoria=?, marca=?, modelo=?, imei=?, imei2=?, numero_serie=?, bateria=?,
              garantia=?, condicao=?, quantidade=?, estoque_minimo=?, preco_custo=?, preco_venda=?, preco_venda_atacado=?,
-             observacoes=? WHERE id=?`,
+             observacoes=?, fornecedor_id=? WHERE id=?`,
             [nome, categoriaFinal, marca || null, modelo || null, c.imei, c.imei2, c.numero_serie, c.bateria,
              c.garantia, condicao || 'novo', quantidade, usaEstoqueMinimo(categoriaFinal) ? (estoque_minimo ?? 2) : 0,
-             c.custo, preco_venda, c.atacado, observacoes || null, req.params.id]
+             c.custo, preco_venda, c.atacado, observacoes || null, c.fornecedor_id, req.params.id]
         );
 
         // Se a quantidade mudou na edição manual, registra no histórico

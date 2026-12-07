@@ -28,28 +28,51 @@ async function carregarProdutos() {
         const filtroEstoque = document.getElementById('filtro-estoque').value;
         if (filtroEstoque === 'com') produtos = produtos.filter(p => p.quantidade > 0);
         if (filtroEstoque === 'sem') produtos = produtos.filter(p => p.quantidade <= 0);
+        const admin = getUsuarioLogado()?.papel === 'admin';
+        // Custo é só do administrador: esconde a coluna para os demais
+        document.querySelectorAll('.col-custo').forEach(el => el.style.display = admin ? '' : 'none');
+        const colunas = admin ? 11 : 10;
+        const vazio = '<span class="text-muted">-</span>';
+
         tabela.innerHTML = produtos.length ? produtos.map(p => `
             <tr>
-                <td><strong>${esc(p.nome)}</strong>${p.modelo ? `<div class="text-muted" style="font-size:12px;">${esc(p.modelo)}</div>` : ''}</td>
-                <td>${rotulosCategoria[p.categoria] || p.categoria}</td>
-                <td class="text-muted">${esc(p.imei || '-')}</td>
-                                <td>${p.origem === 'troca'
-                    ? `<span class="badge badge-green" title="Pedido #${p.troca_pedido_id}">${p.troca_cliente_nome ? 'De: ' + esc(p.troca_cliente_nome) : 'Troca'}${p.troca_pedido_id ? ' (#' + p.troca_pedido_id + ')' : ''}</span>`
-                    : '<span class="badge badge-gray">Compra</span>'}</td>
+                <td><strong>${esc(p.nome)}</strong><div class="text-muted" style="font-size:12px;">${rotulosCategoria[p.categoria] || p.categoria}${p.modelo ? ' · ' + esc(p.modelo) : ''}</div></td>
+                <td>${p.imei ? esc(p.imei) : vazio}</td>
+                <td>${p.imei2 ? esc(p.imei2) : vazio}</td>
+                <td>${p.numero_serie ? esc(p.numero_serie) : vazio}</td>
+                <td class="text-right">${p.bateria !== null && p.bateria !== undefined ? p.bateria + '%' : vazio}</td>
+                ${admin ? `<td class="text-right">${formatarMoeda(p.preco_custo || 0)}</td>` : ''}
+                <td>${p.origem === 'troca'
+                    ? `<span class="badge badge-green" title="Pedido #${p.troca_pedido_id}">${p.troca_cliente_nome ? 'Troca de: ' + esc(p.troca_cliente_nome) : 'Troca'}${p.troca_pedido_id ? ' (#' + p.troca_pedido_id + ')' : ''}</span>`
+                    : `<span class="badge badge-gray">${p.fornecedor_nome ? esc(p.fornecedor_nome) : 'Compra'}</span>`}</td>
+                <td class="obs-celula">${p.observacoes ? esc(p.observacoes) : vazio}</td>
                 <td class="text-right">${usaEstoqueMinimo(p.categoria) && p.estoque_minimo > 0 && p.quantidade <= p.estoque_minimo ? `<span class="badge ${p.quantidade === 0 ? 'badge-red' : 'badge-amber'}">${p.quantidade}</span>` : p.quantidade}</td>
                 <td class="text-right">${formatarMoeda(p.preco_venda)}</td>
                 <td class="text-right">
                     <div class="row-actions">
                         ${p.imei ? `<button class="btn btn-secondary btn-sm" data-imei="${esc(p.imei)}" title="Abre o site de consulta e copia o IMEI" onclick="consultarImei(this.dataset.imei, this)">Consultar IMEI</button>` : ''}
                         <button class="btn btn-secondary btn-sm" data-nome="${esc(p.nome)}" onclick="verHistorico(${p.id}, this.dataset.nome)">Histórico</button>
-                        ${getUsuarioLogado()?.papel === 'admin' ? `<button class="btn btn-secondary btn-sm" onclick="editarProduto(${p.id})">Editar</button>` : ''}
+                        ${admin ? `<button class="btn btn-secondary btn-sm" onclick="editarProduto(${p.id})">Editar</button>` : ''}
                     </div>
                 </td>
             </tr>
-        `).join('') : '<tr><td colspan="7" class="empty-state">Nenhum produto encontrado</td></tr>';
+        `).join('') : `<tr><td colspan="${colunas}" class="empty-state">Nenhum produto encontrado</td></tr>`;
     } catch (err) {
-        tabela.innerHTML = `<tr><td colspan="7" class="text-muted">Erro ao carregar: ${err.message}</td></tr>`;
+        tabela.innerHTML = `<tr><td colspan="11" class="text-muted">Erro ao carregar: ${err.message}</td></tr>`;
     }
+}
+
+// ---------- Fornecedores (entrada manual) ----------
+async function carregarFornecedoresEntrada(selecionarId) {
+    const sel = document.getElementById('p-fornecedor');
+    sel.innerHTML = '<option value="">Não informado</option>';
+    try {
+        const fornecedores = await api.fornecedores.listar();
+        fornecedores.forEach(f => sel.add(new Option(f.nome, f.id)));
+    } catch (err) {
+        console.error('Não foi possível carregar os fornecedores:', err);
+    }
+    sel.value = selecionarId ? String(selecionarId) : '';
 }
 
 // ---------- Entrada manual a partir de um produto pai ----------
@@ -76,6 +99,7 @@ function trocarPaiEntrada() {
     const selVar = document.getElementById('p-variacao');
     const pai = catalogoPais[document.getElementById('p-pai').value];
     document.getElementById('form-produto').dataset.modeloBaseId = '';
+    document.getElementById('p-opcoes').open = true; // sem variação escolhida, nome e demais dados são manuais
     selVar.innerHTML = '';
     if (!pai) {
         selVar.disabled = true;
@@ -105,7 +129,10 @@ function escolherVariacaoEntrada() {
     document.getElementById('p-marca').value = v.marca || '';
     document.getElementById('p-modelo').value = v.modelo || pai.nome;
     if (Number(v.preco_venda) > 0) document.getElementById('p-venda').value = v.preco_venda;
-    document.getElementById('p-quantidade').focus();
+    // Nome, cor, capacidade e estado já vieram do catálogo: recolhe esses campos
+    document.getElementById('p-opcoes').open = false;
+    const campoFoco = document.getElementById('p-imei');
+    (campoFoco.offsetParent !== null ? campoFoco : document.getElementById('p-quantidade')).focus();
 }
 
 document.getElementById('p-pai').addEventListener('change', trocarPaiEntrada);
@@ -120,8 +147,9 @@ async function abrirModalProduto() {
     form.dataset.modeloBaseId = '';
     document.getElementById('titulo-modal-produto').textContent = 'Entrada manual';
     document.getElementById('p-pai-box').style.display = '';
+    document.getElementById('p-opcoes').open = true;
     document.getElementById('modal-produto').style.display = 'flex';
-    await carregarCatalogoPais();
+    await Promise.all([carregarCatalogoPais(), carregarFornecedoresEntrada()]);
     trocarPaiEntrada();
 }
 
@@ -171,6 +199,8 @@ async function editarProduto(id) {
     document.getElementById('form-produto').dataset.editId = id;
     document.getElementById('titulo-modal-produto').textContent = 'Editar produto';
     document.getElementById('p-pai-box').style.display = 'none';
+    document.getElementById('p-opcoes').open = true;
+    await carregarFornecedoresEntrada(p.fornecedor_id);
     document.getElementById('modal-produto').style.display = 'flex';
 }
 
@@ -223,10 +253,17 @@ document.getElementById('form-produto').addEventListener('submit', async (e) => 
         desconto: Number(valor('p-desconto')) || 0,
         preco_venda: Number(valor('p-venda')) || 0,
         preco_venda_atacado: valor('p-atacado'),
-        observacoes: valor('p-obs')
+        observacoes: valor('p-obs'),
+        fornecedor_id: document.getElementById('p-fornecedor').value
     };
 
     const editId = e.target.dataset.editId;
+    // Todo iPhone novo precisa de pelo menos o IMEI 1
+    if (!editId && ehIphone && !dados.imei) {
+        alert('Informe o IMEI 1. Nenhum iPhone entra no estoque sem IMEI.');
+        document.getElementById('p-imei').focus();
+        return;
+    }
     try {
         if (editId) {
             await api.produtos.editar(editId, dados);

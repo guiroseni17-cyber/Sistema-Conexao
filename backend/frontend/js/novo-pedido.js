@@ -586,6 +586,11 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("upDesconto").focus();
             return false;
         }
+        if (!document.getElementById("upImei").value.trim()) {
+            alert("Informe o IMEI 1 do aparelho. Nenhum iPhone entra no estoque sem IMEI.");
+            document.getElementById("upImei").focus();
+            return false;
+        }
         const bateriaTxt = document.getElementById("upBateria").value.trim();
         const bateria = bateriaTxt === "" ? null : Number(bateriaTxt);
         if (bateria !== null && (isNaN(bateria) || bateria < 0 || bateria > 100)) {

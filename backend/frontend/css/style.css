@@ -746,3 +746,13 @@ tbody tr:hover { background: #F8F9FE; }
 #form-produto input, #form-produto select, #form-produto textarea { min-width: 0; max-width: 100%; }
 @media (max-width: 640px) { #form-produto .form-grid { grid-template-columns: minmax(0, 1fr); } }
 #form-produto .full { grid-column: 1 / -1; }
+
+
+/* Formulários de aparelho (Compra e Entrada manual): 3 colunas no computador, 1 no celular */
+.form-grid.form-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 800px) { .form-grid.form-grid-3 { grid-template-columns: 1fr; } }
+.mais-opcoes { margin: 4px 0 12px; }
+.mais-opcoes > summary { cursor: pointer; font-size: 13px; color: var(--text-muted); margin-bottom: 12px; }
+.tabela-rolagem { overflow-x: auto; }
+.tabela-estoque td, .tabela-estoque th { white-space: nowrap; }
+.tabela-estoque td.obs-celula { white-space: normal; min-width: 160px; max-width: 260px; font-size: 12.5px; }

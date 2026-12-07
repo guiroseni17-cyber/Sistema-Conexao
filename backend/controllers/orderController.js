@@ -38,6 +38,11 @@ async function registrarTroca(connection, pedidoId, troca, usuarioId) {
     const precoCompra = (troca.preco_compra !== undefined && troca.preco_compra !== null && troca.preco_compra !== '')
         ? Number(troca.preco_compra) : null;
 
+    // Todo iPhone precisa de pelo menos o IMEI 1 para entrar no estoque
+    if (normalizarCategoria(troca.categoria) === 'iphone' && !String(troca.imei || '').trim()) {
+        throw erroNegocio(`Informe o IMEI 1 do aparelho recebido na troca (${troca.nome}).`);
+    }
+
     if (troca.imei) {
         const [dup] = await connection.query(
             'SELECT id FROM produtos WHERE imei = ? AND ativo = TRUE AND quantidade > 0', [troca.imei]
