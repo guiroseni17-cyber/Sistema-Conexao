@@ -28,6 +28,7 @@ async function carregarProdutos() {
         const filtroEstoque = document.getElementById('filtro-estoque').value;
         if (filtroEstoque === 'com') produtos = produtos.filter(p => p.quantidade > 0);
         if (filtroEstoque === 'sem') produtos = produtos.filter(p => p.quantidade <= 0);
+        window.__listaProdutos = produtos; // o que está na tela: é isso que "Exportar planilha" baixa
         const admin = getUsuarioLogado()?.papel === 'admin';
         // Custo é só do administrador: esconde a coluna para os demais
         document.querySelectorAll('.col-custo').forEach(el => el.style.display = admin ? '' : 'none');

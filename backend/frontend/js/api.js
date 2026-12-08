@@ -59,7 +59,9 @@ const api = {
         historico: (id) => apiRequest(`/produtos/${id}/historico`),
         criar: (dados) => apiRequest('/produtos', { method: 'POST', body: JSON.stringify(dados) }),
         editar: (id, dados) => apiRequest(`/produtos/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
-        remover: (id) => apiRequest(`/produtos/${id}`, { method: 'DELETE' })
+        remover: (id) => apiRequest(`/produtos/${id}`, { method: 'DELETE' }),
+        // Importação em lote: simular=true só confere as linhas, simular=false grava no estoque
+        importar: (linhas, simular = true) => apiRequest('/produtos/importar', { method: 'POST', body: JSON.stringify({ linhas, simular }) })
     },
     // Lista plana de variações (já com pai_nome, rotulo e estoque) — usada nos seletores de Compra, Upgrade e Entrada manual
     modelos: {

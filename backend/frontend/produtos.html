@@ -39,6 +39,8 @@
                 <div class="page-subtitle">iPhones, acessórios, blindagens e seguros</div>
             </div>
             <div style="display:flex; gap:8px;">
+                <button class="btn btn-secondary somente-admin" onclick="exportarPlanilha()" title="Baixa em Excel o que está na tela (respeita busca e filtros)">⬇ Exportar planilha</button>
+                <button class="btn btn-secondary somente-admin" onclick="abrirModalPlanilha()" title="Dar entrada em vários aparelhos de uma vez a partir de uma planilha">⬆ Importar planilha</button>
                 <a class="btn btn-secondary somente-admin" href="produtos-pai.html">🗂 Produtos pai</a>
                 <button class="btn btn-primary somente-admin" onclick="abrirModalProduto()">+ Entrada manual</button>
             </div>
@@ -238,9 +240,34 @@
     </div>
 </div>
 
+<!-- Modal de importação de planilha (entrada de vários aparelhos de uma vez) -->
+<div id="modal-planilha" style="display:none; position:fixed; inset:0; background:rgba(18,23,43,0.45); align-items:center; justify-content:center; z-index:50;">
+    <div style="background:#fff; border-radius:8px; width:900px; max-width:95vw; max-height:90vh; overflow-y:auto; padding:24px;">
+        <div class="flex-between" style="margin-bottom:14px;">
+            <h3 style="font-size:16px;">Importar planilha de entrada</h3>
+            <span style="cursor:pointer; color:#6B7080;" onclick="fecharModalPlanilha()">✕</span>
+        </div>
+        <ol style="margin:0 0 14px 18px; padding:0; font-size:13.5px; line-height:1.7;">
+            <li>Baixe o modelo e preencha uma linha por aparelho (produto, IMEI, bateria, custo, fornecedor, observações).
+                <button type="button" class="btn btn-secondary btn-sm" onclick="baixarModeloPlanilha(this)">⬇ Baixar modelo</button></li>
+            <li>Escolha o arquivo preenchido (.xlsx ou .csv). Você confere o resultado de cada linha antes de confirmar.</li>
+        </ol>
+        <input type="file" id="plan-arquivo" accept=".xlsx,.xls,.csv" onchange="aoEscolherPlanilha(this)">
+        <div id="plan-resumo" style="margin:14px 0 10px; font-size:13.5px;"></div>
+        <div id="plan-resultado"></div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+            <button type="button" class="btn btn-secondary" onclick="fecharModalPlanilha()">Fechar</button>
+            <button type="button" class="btn btn-primary" id="plan-confirmar" style="display:none;" onclick="confirmarImportacao()">Importar</button>
+        </div>
+    </div>
+</div>
+
+<!-- SheetJS: lê e gera planilhas Excel no navegador (precisa de internet) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="js/api.js"></script>
 <script src="js/busca-variacao.js"></script>
 <script src="js/fornecedor-cliente.js"></script>
 <script src="js/produtos.js"></script>
+<script src="js/produtos-planilha.js"></script>
 </body>
 </html>

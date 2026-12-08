@@ -158,6 +158,8 @@ const REGRAS = [
       desc: c => `Mudou o status do pedido #${c.id} de \"${c.antes?.status || '—'}\" para \"${c.body?.status || '—'}\"` },
 
     // Estoque / produtos
+    { m: 'POST', re: /^\/produtos\/importar$/, area: 'Estoque', acao: 'produto.importar', entidade: 'produto', semId: true,
+      desc: c => (c.body?.simular !== false ? 'Conferiu' : 'Importou') + ` uma planilha de entrada de aparelhos (${(c.body?.linhas || []).length} linha(s))` },
     { m: 'POST', re: /^\/produtos$/, area: 'Estoque', acao: 'produto.criar', entidade: 'produto', tabela: 'produtos',
       desc: c => `Cadastrou o produto "${c.depois?.nome || c.body?.nome || ''}" no estoque (#${c.id})` },
     { m: 'PUT', re: /^\/produtos\/(\d+)$/, area: 'Estoque', acao: 'produto.editar', entidade: 'produto', tabela: 'produtos',

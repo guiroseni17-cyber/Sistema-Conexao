@@ -29,7 +29,7 @@ const catalogoAtacadoRoutes = require('./routes/catalogo-atacado');
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '5mb' })); // 5mb: importação de planilha manda várias linhas de uma vez
 
 // Serve o frontend (HTML/CSS/JS) diretamente pelo mesmo servidor
 app.use(express.static(path.join(__dirname, 'frontend')));

@@ -50,6 +50,8 @@
     .rec-nav a:hover { background: #F7F8FB; border-color: var(--navy-light); }
     .rec-nav a.destaque { background: var(--accent); border-color: var(--accent); color: #fff; }
     .rec-nav a.destaque:hover { background: var(--accent-dark); }
+    /* Durante a geração do PDF o recibo ocupa uma largura fixa, igual em qualquer tela */
+    .rec.gerando-pdf { width: 794px; max-width: none; margin: 0; padding: 0; overflow: visible; }
     .rec-acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; }
 
     @media (max-width: 640px) {
@@ -134,11 +136,14 @@
     </div>
 
     <div class="rec-acoes">
-        <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimir recibo</button>
+        <button class="btn btn-primary" id="btnPdf" onclick="baixarPdf()">⬇ Baixar PDF</button>
+        <button class="btn btn-secondary" onclick="window.print()">🖨️ Imprimir recibo</button>
         <a class="btn btn-secondary" href="pedidos.html">← Voltar aos pedidos</a>
         <a class="btn btn-secondary" href="novo-pedido.html">+ Nova venda</a>
     </div>
 
+<!-- Gerador de PDF (precisa de internet na hora de baixar) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="js/api.js"></script>
 <script src="js/garantia.js"></script>
 <script src="js/recibo.js"></script>

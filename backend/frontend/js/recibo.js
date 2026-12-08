@@ -46,6 +46,7 @@ async function carregarRecibo() {
 
     try {
         const pedido = await api.pedidos.buscar(id);
+        window.__reciboInfo = { id: pedido.id, cliente: pedido.cliente_nome };
 
         // Cabeçalho
         document.getElementById('r-marca').textContent = LOJA.nome;
@@ -155,7 +156,46 @@ async function carregarRecibo() {
     }
 }
 
-carregarRecibo();
+carregarRecibo().then(() => {
+    // recibo.html?id=8&baixar=1 baixa o PDF assim que o recibo carrega (botão "PDF" da lista de pedidos)
+    if (new URLSearchParams(window.location.search).get('baixar') === '1' && window.__reciboInfo) baixarPdf();
+});
+
+// Baixa o recibo em PDF (A4), com o termo de garantia na página seguinte
+async function baixarPdf() {
+    const info = window.__reciboInfo;
+    if (!info) { alert('O recibo ainda não carregou.'); return; }
+    if (typeof html2pdf === 'undefined') {
+        alert('Não foi possível carregar o gerador de PDF (ele precisa de internet).\nUse "Imprimir recibo" e escolha "Salvar como PDF".');
+        return;
+    }
+    const botao = document.getElementById('btnPdf');
+    const textoOriginal = botao ? botao.textContent : '';
+    if (botao) { botao.disabled = true; botao.textContent = 'Gerando PDF...'; }
+
+    const el = document.getElementById('recibo');
+    const slug = String(info.cliente || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    const nomeArquivo = `Recibo-${info.id}${slug ? '-' + slug : ''}.pdf`;
+
+    el.classList.add('gerando-pdf');
+    try {
+        await html2pdf().set({
+            margin: [8, 8, 8, 8],
+            filename: nomeArquivo,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, backgroundColor: '#ffffff', scrollY: 0, windowWidth: 794 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'], before: '#r-garantia', avoid: ['tr', '.rec-assinaturas'] }
+        }).from(el).save();
+        registrarEvento('recibo.pdf', { id: info.id });
+    } catch (err) {
+        alert('Erro ao gerar o PDF: ' + err.message + '\nTente "Imprimir recibo" > "Salvar como PDF".');
+    } finally {
+        el.classList.remove('gerando-pdf');
+        if (botao) { botao.disabled = false; botao.textContent = textoOriginal; }
+    }
+}
 
 // Log: registra quando alguém imprime o recibo
 window.addEventListener('beforeprint', () => {

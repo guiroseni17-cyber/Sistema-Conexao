@@ -194,6 +194,226 @@ exports.criar = async (req, res) => {
     }
 };
 
+// ---------------------------------------------------------------------------
+// Importação em lote (planilha): várias entradas de aparelhos de uma vez.
+// A tela lê o Excel/CSV e manda as linhas; aqui cada linha é validada (produto pai, IMEI,
+// fornecedor...) e só as válidas entram no estoque. Com simular=true nada é gravado: devolve
+// só o resultado de cada linha, para a pessoa conferir antes de confirmar.
+// ---------------------------------------------------------------------------
+const LIMITE_LINHAS_IMPORTACAO = 500;
+
+// minúsculas, sem acento e sem pontuação: "Seminovo - Bom" -> "seminovo bom"
+const normTexto = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Aceita 1234.5, "1234,5" e "R$ 1.234,50"
+function lerNumero(v) {
+    if (v === undefined || v === null || String(v).trim() === '') return null;
+    if (typeof v === 'number') return isNaN(v) ? NaN : v;
+    let t = String(v).replace(/R\$/gi, '').replace(/\s/g, '').replace('%', '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    const n = Number(t);
+    return isNaN(n) ? NaN : n;
+}
+
+const CONDICOES_IMPORTACAO = {
+    'novo': 'novo', 'lacrado': 'novo',
+    'seminovo': 'seminovo_bom', 'seminovo bom': 'seminovo_bom',
+    'seminovo excelente': 'seminovo_excelente', 'seminovo regular': 'seminovo_regular'
+};
+
+async function validarLinhasImportacao(linhas) {
+    const [bases] = await db.query(
+        `SELECT mb.*, pp.nome AS pai_nome
+         FROM modelos_base mb LEFT JOIN produtos_pai pp ON pp.id = mb.produto_pai_id
+         WHERE mb.ativo = TRUE AND (mb.produto_pai_id IS NULL OR pp.ativo = TRUE)`
+    );
+    const [fornecedores] = await db.query('SELECT id, nome FROM fornecedores WHERE ativo = TRUE');
+    const fornPorNome = new Map(fornecedores.map(f => [normTexto(f.nome), f]));
+    const basesNorm = bases.map(b => ({ b, nome: normTexto(b.nome), tudo: normTexto([b.nome, b.pai_nome, b.marca].filter(Boolean).join(' ')) }));
+
+    // IMEIs que já estão no estoque (uma consulta só para o arquivo inteiro)
+    const todosImeis = [...new Set(linhas.flatMap(l => [l.imei, l.imei2])
+        .map(v => String(v ?? '').replace(/[\s.\-]/g, '')).filter(Boolean))];
+    const jaExiste = new Map();
+    if (todosImeis.length) {
+        const [dups] = await db.query(
+            'SELECT nome, quantidade, imei, imei2 FROM produtos WHERE ativo = TRUE AND (imei IN (?) OR imei2 IN (?))',
+            [todosImeis, todosImeis]
+        );
+        dups.forEach(d => [d.imei, d.imei2].filter(Boolean).forEach(i => jaExiste.set(i, d)));
+    }
+
+    const vistosNoArquivo = new Map(); // imei -> número da linha
+    return linhas.map((l, i) => {
+        const linha = Number(l.linha) || i + 2;
+        const r = { linha, ok: false, erro: null, nome: String(l.produto || '').trim(), imei: null, custo: null, quantidade: 1, dados: null };
+        const falha = (msg) => { r.erro = msg; return r; };
+
+        const texto = String(l.produto ?? '').trim();
+        if (!texto) return falha('Informe o produto (nome da variação do produto pai).');
+
+        // 1) nome igual; 2) todas as palavras digitadas aparecem no nome (precisa dar só 1 resultado)
+        const alvo = normTexto(texto);
+        let achados = basesNorm.filter(x => x.nome === alvo);
+        if (achados.length === 0) {
+            const palavras = alvo.split(' ').filter(Boolean);
+            achados = basesNorm.filter(x => palavras.every(p => x.tudo.includes(p)));
+        }
+        if (achados.length === 0) return falha(`Produto "${texto}" não encontrado nos produtos pai. Copie o nome da aba "Produtos (catálogo)".`);
+        if (achados.length > 1) {
+            const ex = achados.slice(0, 3).map(x => x.b.nome).join(' | ');
+            return falha(`Produto "${texto}" bate com ${achados.length} variações (${ex}${achados.length > 3 ? ' ...' : ''}). Escreva o nome completo.`);
+        }
+        const base = achados[0].b;
+        r.nome = base.nome;
+
+        const imei = String(l.imei ?? '').replace(/[\s.\-]/g, '') || null;
+        const imei2 = String(l.imei2 ?? '').replace(/[\s.\-]/g, '') || null;
+        const serie = String(l.numero_serie ?? '').trim() || null;
+        r.imei = imei;
+
+        for (const [rot, v] of [['IMEI 1', imei], ['IMEI 2', imei2]]) {
+            if (v && !/^\d{14,16}$/.test(v)) return falha(`${rot} inválido ("${v}"): precisa ter só números (15 dígitos). Dica: deixe a coluna como texto no Excel.`);
+        }
+        if (base.categoria === 'iphone' && !imei) return falha('Todo iPhone precisa ter pelo menos o IMEI 1 para entrar no estoque.');
+        if (imei && imei2 && imei === imei2) return falha('IMEI 1 e IMEI 2 não podem ser iguais.');
+
+        for (const v of [imei, imei2].filter(Boolean)) {
+            if (vistosNoArquivo.has(v)) return falha(`IMEI ${v} repetido na planilha (também na linha ${vistosNoArquivo.get(v)}).`);
+            const ex = jaExiste.get(v);
+            if (ex) return falha(`IMEI ${v} já cadastrado no estoque (${ex.nome}, qtd. ${ex.quantidade}).`);
+        }
+
+        const bateria = lerNumero(l.bateria);
+        if (bateria !== null && (isNaN(bateria) || bateria < 0 || bateria > 100)) return falha('A bateria deve ser um valor entre 0 e 100%.');
+        const custo = lerNumero(l.custo);
+        if (custo !== null && (isNaN(custo) || custo < 0)) return falha('Custo inválido.');
+        const venda = lerNumero(l.preco_venda);
+        if (venda !== null && (isNaN(venda) || venda < 0)) return falha('Preço de venda varejo inválido.');
+        const atacado = lerNumero(l.preco_venda_atacado);
+        if (atacado !== null && (isNaN(atacado) || atacado < 0)) return falha('Preço de venda atacado inválido.');
+
+        let quantidade = lerNumero(l.quantidade);
+        if (quantidade === null) quantidade = 1;
+        if (isNaN(quantidade) || quantidade < 1 || !Number.isInteger(quantidade)) return falha('Quantidade inválida (use um número inteiro a partir de 1).');
+        if ((imei || imei2 || serie) && quantidade !== 1) return falha('Aparelho com IMEI/serial é uma unidade por linha (quantidade 1).');
+
+        let condicao = base.condicao || 'novo';
+        if (String(l.condicao ?? '').trim()) {
+            const c = CONDICOES_IMPORTACAO[normTexto(l.condicao)];
+            if (!c) return falha(`Condição "${l.condicao}" inválida. Use: Novo, Seminovo excelente, Seminovo bom ou Seminovo regular.`);
+            condicao = c;
+        }
+
+        let fornecedorId = null;
+        if (String(l.fornecedor ?? '').trim()) {
+            const f = fornPorNome.get(normTexto(l.fornecedor));
+            if (!f) return falha(`Fornecedor "${l.fornecedor}" não encontrado. Cadastre em Fornecedores ou deixe em branco.`);
+            fornecedorId = f.id;
+        }
+
+        [imei, imei2].filter(Boolean).forEach(v => vistosNoArquivo.set(v, linha));
+
+        r.ok = true;
+        r.custo = custo || 0;
+        r.quantidade = quantidade;
+        r.dados = {
+            base, condicao, imei, imei2, serie, bateria, quantidade, fornecedorId,
+            custo: custo || 0,
+            venda: venda === null ? Number(base.preco_venda) || 0 : venda,
+            atacado,
+            garantia: String(l.garantia ?? '').trim() || null,
+            observacoes: String(l.observacoes ?? '').trim() || null
+        };
+        return r;
+    });
+}
+
+exports.importar = async (req, res) => {
+    const linhas = Array.isArray(req.body && req.body.linhas) ? req.body.linhas : [];
+    if (linhas.length === 0) return res.status(400).json({ erro: 'A planilha não tem nenhuma linha preenchida.' });
+    if (linhas.length > LIMITE_LINHAS_IMPORTACAO) {
+        return res.status(400).json({ erro: `Máximo de ${LIMITE_LINHAS_IMPORTACAO} linhas por importação. Divida a planilha.` });
+    }
+    const simular = req.body.simular !== false;
+
+    try {
+        const resultados = await validarLinhasImportacao(linhas);
+        const publico = ({ dados, ...r }) => r;
+        const validas = resultados.filter(r => r.ok);
+
+        if (simular) {
+            return res.json({ simulacao: true, total: resultados.length, validas: validas.length, resultados: resultados.map(publico) });
+        }
+
+        const connection = await db.getConnection();
+        let importadas = 0;
+        try {
+            await connection.beginTransaction();
+            for (const r of validas) {
+                const d = r.dados;
+                const b = d.base;
+                const referencia = `Importação de planilha (produto pai: ${b.modelo || b.nome})`;
+
+                // Item sem IMEI/serial de uma variação que já está no estoque: repõe em vez de duplicar
+                if (!d.imei && !d.imei2 && !d.serie) {
+                    const [existente] = await connection.query(
+                        'SELECT id FROM produtos WHERE modelo_base_id = ? AND ativo = TRUE AND imei IS NULL ORDER BY id LIMIT 1', [b.id]
+                    );
+                    if (existente.length > 0) {
+                        await connection.query(
+                            'UPDATE produtos SET quantidade = quantidade + ?, preco_custo = IF(? > 0, ?, preco_custo), fornecedor_id = COALESCE(?, fornecedor_id) WHERE id = ?',
+                            [d.quantidade, d.custo, d.custo, d.fornecedorId, existente[0].id]
+                        );
+                        await connection.query(
+                            `INSERT INTO estoque_movimentos (produto_id, tipo, quantidade, referencia, usuario_id)
+                             VALUES (?, 'ajuste_manual', ?, ?, ?)`,
+                            [existente[0].id, d.quantidade, referencia, req.user?.id || null]
+                        );
+                        importadas++;
+                        continue;
+                    }
+                }
+
+                const categoria = normalizarCategoria(b.categoria);
+                const [ins] = await connection.query(
+                    `INSERT INTO produtos
+                        (nome, categoria, marca, modelo, imei, imei2, numero_serie, bateria, garantia, condicao,
+                         quantidade, estoque_minimo, preco_custo, preco_venda, preco_venda_atacado, origem, observacoes, modelo_base_id, fornecedor_id)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'compra', ?, ?, ?)`,
+                    [b.nome, categoria, b.marca || null, b.modelo || null, d.imei, d.imei2, d.serie, d.bateria, d.garantia, d.condicao,
+                     d.quantidade, usaEstoqueMinimo(categoria) ? 2 : 0, d.custo, d.venda, d.atacado, d.observacoes, b.id, d.fornecedorId]
+                );
+                await connection.query(
+                    `INSERT INTO estoque_movimentos (produto_id, tipo, quantidade, referencia, usuario_id)
+                     VALUES (?, 'ajuste_manual', ?, ?, ?)`,
+                    [ins.insertId, d.quantidade, referencia, req.user?.id || null]
+                );
+                importadas++;
+            }
+            await connection.commit();
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally {
+            connection.release();
+        }
+
+        res.status(201).json({
+            simulacao: false,
+            total: resultados.length,
+            importadas,
+            ignoradas: resultados.length - importadas,
+            resultados: resultados.map(publico),
+            mensagem: `${importadas} linha(s) importada(s) para o estoque.` +
+                (resultados.length > importadas ? ` ${resultados.length - importadas} com erro ficaram de fora.` : '')
+        });
+    } catch (err) {
+        res.status(500).json({ erro: 'Erro ao importar a planilha', detalhe: err.message });
+    }
+};
+
 // Editar produto
 exports.editar = async (req, res) => {
     try {
