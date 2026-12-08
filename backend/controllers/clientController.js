@@ -31,21 +31,25 @@ function lerCampos(body) {
 exports.listar = async (req, res) => {
     try {
         const { busca } = req.query;
+        const soLojista = req.query.lojista === '1';
         let sql = SELECT_CLIENTE;
         const params = [];
+        // lojista = cliente que NÃO é consumidor final
+        if (soLojista) sql += ' WHERE consumidor_final = 0';
         if (busca) {
             // Busca por nome, e-mail, endereço e também por números (CPF/CNPJ e telefones)
             // mesmo que o usuário digite sem pontos, traços ou parênteses.
             const limpa = (c) => `REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${c},'.',''),'-',''),'/',''),'(',''),')',''),' ','')`;
             const txt = `%${busca}%`;
             const dig = `%${String(busca).replace(/\D/g, '')}%`;
-            sql += ` WHERE nome LIKE ? OR email LIKE ? OR cidade LIKE ? OR bairro LIKE ? OR endereco LIKE ?
+            sql += `${soLojista ? ' AND (' : ' WHERE ('}nome LIKE ? OR email LIKE ? OR cidade LIKE ? OR bairro LIKE ? OR endereco LIKE ?
                      OR cpf_cnpj LIKE ? OR telefone LIKE ? OR celular LIKE ?`;
             params.push(txt, txt, txt, txt, txt, txt, txt, txt);
             if (dig.length > 3) {
                 sql += ` OR ${limpa('cpf_cnpj')} LIKE ? OR ${limpa('telefone')} LIKE ? OR ${limpa('celular')} LIKE ?`;
                 params.push(dig, dig, dig);
             }
+            sql += ')';
         }
         sql += ' ORDER BY nome ASC';
         const [rows] = await db.query(sql, params);

@@ -24,6 +24,7 @@ const financeRoutes = require('./routes/finance');
 const logRoutes = require('./routes/logs');
 const catalogoRoutes = require('./routes/catalogo');
 const catalogoAdminRoutes = require('./routes/catalogo-admin');
+const catalogoAtacadoRoutes = require('./routes/catalogo-atacado');
 
 const app = express();
 
@@ -39,6 +40,10 @@ app.use('/api/auth', auditoriaLogin, authRoutes);
 // Catálogo PÚBLICO: o cliente abre o link, vê os aparelhos e reserva, sem login.
 // (Só devolve itens marcados para o catálogo e nunca mostra custo, IMEI ou observações internas.)
 app.use('/api/catalogo', catalogoRoutes);
+
+// Catálogo de ATACADO (lojista): protegido por senha. Link: seusite.com/atacado
+app.use('/api/catalogo-atacado', catalogoAtacadoRoutes);
+app.get('/atacado', (req, res) => res.sendFile(path.join(__dirname, 'frontend', 'atacado.html')));
 
 // Link curto para mandar ao cliente: seusite.com/catalogo
 app.get('/catalogo', (req, res) => res.sendFile(path.join(__dirname, 'frontend', 'catalogo.html')));

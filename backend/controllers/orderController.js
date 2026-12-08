@@ -22,6 +22,15 @@ function responderErro(res, err, mensagemPadrao) {
     return res.status(500).json({ erro: mensagemPadrao, detalhe: err.message });
 }
 
+// Pedido de ATACADO só pode ser feito para lojista (cliente que NÃO é consumidor final)
+async function exigirLojista(connection, clienteId) {
+    const [rows] = await connection.query('SELECT nome, consumidor_final FROM clientes WHERE id = ?', [clienteId]);
+    if (rows.length === 0) throw erroNegocio('Cliente não encontrado');
+    if (rows[0].consumidor_final) {
+        throw erroNegocio(`"${rows[0].nome}" está cadastrado como consumidor final. Pedido de atacado só vale para lojista: edite o cliente e desmarque "Consumidor final".`);
+    }
+}
+
 // Quanto o aparelho da troca abate do pedido: preço de compra - desconto.
 // (se vier só valor_abatido, como nas versões antigas da tela, usa ele)
 function calcularValorTroca(troca) {
@@ -175,13 +184,15 @@ exports.concluir = async (req, res) => {
 // Listar pedidos (resumo, com nome do cliente e do vendedor)
 exports.listar = async (req, res) => {
     try {
+        const filtroTipo = ['varejo', 'atacado'].includes(req.query.tipo) ? req.query.tipo : null;
         const [rows] = await db.query(`
             SELECT p.*, c.nome AS cliente_nome, u.nome AS vendedor_nome
             FROM pedidos p
             JOIN clientes c ON c.id = p.cliente_id
             LEFT JOIN usuarios u ON u.id = p.usuario_id
+            ${filtroTipo ? 'WHERE p.tipo = ?' : ''}
             ORDER BY p.criado_em DESC
-        `);
+        `, filtroTipo ? [filtroTipo] : []);
         res.json(rows);
     } catch (err) {
         res.status(500).json({ erro: 'Erro ao listar pedidos', detalhe: err.message });
@@ -270,6 +281,10 @@ exports.criar = async (req, res) => {
             await connection.rollback();
             return res.status(400).json({ erro: 'Cliente e ao menos um item vendido são obrigatórios' });
         }
+        if (pedidoRows[0].tipo === 'atacado') await exigirLojista(connection, cliente_id);
+
+        const tipoPedido = req.body.tipo === 'atacado' ? 'atacado' : 'varejo';
+        if (tipoPedido === 'atacado') await exigirLojista(connection, cliente_id);
 
         const dataPedidoSql = dataPedidoValida(data_pedido);
 
@@ -294,6 +309,9 @@ exports.criar = async (req, res) => {
                 : [cliente_id, Number(vendedor_id) || req.user?.id || null, 'finalizado', formaPagamentoResumo, valorTotal, valorTroca, valorAPagar, frete, desconto, observacoes || null]
         );
         const pedidoId = pedidoResult.insertId;
+        if (tipoPedido === 'atacado') {
+            await connection.query("UPDATE pedidos SET tipo = 'atacado' WHERE id = ?", [pedidoId]);
+        }
 
         if (pagamentos && pagamentos.length > 0) {
             for (const p of pagamentos) {

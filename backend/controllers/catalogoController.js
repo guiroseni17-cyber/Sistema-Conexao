@@ -26,7 +26,10 @@ const CONFIG_PADRAO = {
     whatsapp: '',
     endereco: '',
     horas_reserva: '24',
-    mensagem_topo: 'Aparelhos disponíveis em loja. Reserve o seu!'
+    mensagem_topo: 'Aparelhos disponíveis em loja. Reserve o seu!',
+    // Catálogo de ATACADO (só lojista): senha de acesso e frase do topo
+    senha_atacado: '',
+    mensagem_atacado: 'Tabela de preços para lojistas. Monte o pedido e envie pelo WhatsApp.'
 };
 
 async function lerConfig() {
@@ -432,7 +435,10 @@ exports.mudarStatusReserva = async (req, res) => {
 };
 
 exports.lerConfigAdmin = async (req, res) => {
-    res.json(await lerConfig());
+    const cfg = await lerConfig();
+    // A senha do atacado só aparece para administrador
+    if (req.user?.papel !== 'admin') delete cfg.senha_atacado;
+    res.json(cfg);
 };
 
 exports.salvarConfig = async (req, res) => {
@@ -441,6 +447,7 @@ exports.salvarConfig = async (req, res) => {
             if (req.body[chave] === undefined) continue;
             let valor = String(req.body[chave] ?? '').trim().slice(0, 300);
             if (chave === 'whatsapp') valor = soDigitos(valor);
+            if (chave === 'senha_atacado') valor = valor.slice(0, 60);
             if (chave === 'horas_reserva') valor = String(Math.min(Math.max(parseInt(valor, 10) || 24, 1), 168));
             await db.query(
                 'INSERT INTO catalogo_config (chave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)',
@@ -450,5 +457,106 @@ exports.salvarConfig = async (req, res) => {
         res.json({ mensagem: 'Configurações salvas' });
     } catch (err) {
         res.status(500).json({ erro: 'Erro ao salvar', detalhe: err.message });
+    }
+};
+
+
+// ============================================================
+// CATÁLOGO DE ATACADO (só lojista, com senha)
+// - Preço = preco_venda_atacado (nunca o de varejo).
+// - Mostra todo item ativo, em estoque, que tenha preço de atacado preenchido.
+// - Sem senha cadastrada nas configurações, o catálogo fica desligado.
+// ============================================================
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+
+const tentativasAtacado = new Map();
+function limiteLoginAtacado(ip) {
+    const agora = Date.now();
+    const lista = (tentativasAtacado.get(ip) || []).filter(t => agora - t < 15 * 60 * 1000);
+    if (lista.length >= 8) { tentativasAtacado.set(ip, lista); return true; }
+    lista.push(agora);
+    tentativasAtacado.set(ip, lista);
+    return false;
+}
+
+function senhasIguais(a, b) {
+    const ha = crypto.createHash('sha256').update(String(a)).digest();
+    const hb = crypto.createHash('sha256').update(String(b)).digest();
+    return crypto.timingSafeEqual(ha, hb);
+}
+
+exports.entrarAtacado = async (req, res) => {
+    try {
+        const cfg = await lerConfig();
+        if (!cfg.senha_atacado) {
+            return res.status(503).json({ erro: 'O catálogo de atacado ainda não foi ativado pela loja.' });
+        }
+        if (limiteLoginAtacado(ipDe(req))) {
+            return res.status(429).json({ erro: 'Muitas tentativas. Tente de novo em alguns minutos.' });
+        }
+        if (!senhasIguais(req.body?.senha || '', cfg.senha_atacado)) {
+            return res.status(401).json({ erro: 'Senha incorreta.' });
+        }
+        // O token guarda um "carimbo" da senha: trocar a senha derruba os acessos antigos
+        const carimbo = crypto.createHash('sha256').update(cfg.senha_atacado).digest('hex').slice(0, 12);
+        const token = jwt.sign({ atacado: true, c: carimbo }, process.env.JWT_SECRET, { expiresIn: '12h' });
+        res.json({ token });
+    } catch (err) {
+        res.status(500).json({ erro: 'Não foi possível entrar agora.' });
+    }
+};
+
+exports.autenticarAtacado = async (req, res, next) => {
+    try {
+        const cab = req.headers.authorization || '';
+        if (!cab.startsWith('Bearer ')) return res.status(401).json({ erro: 'Acesso restrito.' });
+        const dados = jwt.verify(cab.split(' ')[1], process.env.JWT_SECRET);
+        const cfg = await lerConfig();
+        const carimbo = cfg.senha_atacado
+            ? crypto.createHash('sha256').update(cfg.senha_atacado).digest('hex').slice(0, 12) : null;
+        if (!dados.atacado || !carimbo || dados.c !== carimbo) {
+            return res.status(401).json({ erro: 'Acesso expirado. Entre de novo.' });
+        }
+        next();
+    } catch (err) {
+        res.status(401).json({ erro: 'Acesso expirado. Entre de novo.' });
+    }
+};
+
+exports.listarAtacado = async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT p.id, p.nome, p.modelo, p.categoria, p.condicao, p.bateria, p.garantia,
+                   p.preco_venda_atacado, p.descricao_catalogo, p.quantidade,
+                   (SELECT m.id FROM produto_midias m WHERE m.produto_id = p.id AND m.tipo = 'foto' ORDER BY m.ordem, m.id LIMIT 1) AS capa_id
+            FROM produtos p
+            WHERE p.ativo = TRUE AND p.quantidade > 0 AND p.preco_venda_atacado > 0
+            ORDER BY (p.categoria = 'iphone') DESC, p.nome ASC
+        `);
+        const cfg = await lerConfig();
+        res.set('Cache-Control', 'no-store');
+        res.json({
+            loja: {
+                nome: cfg.nome_loja,
+                whatsapp: numeroWhatsapp(cfg.whatsapp),
+                mensagem_topo: cfg.mensagem_atacado
+            },
+            produtos: rows.map(p => ({
+                id: p.id,
+                nome: p.nome,
+                modelo: p.modelo,
+                categoria: p.categoria,
+                condicao: p.condicao,
+                bateria: p.bateria,
+                garantia: p.garantia,
+                preco: Number(p.preco_venda_atacado),
+                descricao: p.descricao_catalogo,
+                capa_id: p.capa_id,
+                disponiveis: Number(p.quantidade)
+            }))
+        });
+    } catch (err) {
+        res.status(500).json({ erro: 'Não foi possível carregar o catálogo agora.' });
     }
 };

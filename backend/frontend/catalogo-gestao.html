@@ -39,6 +39,7 @@
         <a href="index.html" class="nav-item"><span class="icon">▤</span> Dashboard</a>
         <a href="agenda.html" class="nav-item"><span class="icon">📅</span> Agenda</a>
         <a href="pedidos.html" class="nav-item"><span class="icon">🧾</span> Pedidos de venda</a>
+        <a href="pedidos-atacado.html" class="nav-item"><span class="icon">🏪</span> Pedidos atacado</a>
         <a href="compras.html" class="nav-item"><span class="icon">📥</span> Compras</a>
         <a href="relatorios.html" class="nav-item"><span class="icon">📊</span> Relatórios</a>
         <div class="nav-section-label">Cadastros</div>
@@ -179,6 +180,12 @@
                     <input type="number" id="c-horas" min="1" max="168" value="24">
                     <span class="text-muted" style="font-size:12px;">Passado esse prazo sem você confirmar, o aparelho volta a ficar livre no catálogo.</span>
                 </div>
+                <div class="form-group full somente-admin" style="border-top:1px solid #E1DDD7; padding-top:12px;">
+                    <label>🏪 Catálogo de atacado — senha dos lojistas</label>
+                    <input type="text" id="c-senha-atacado" maxlength="60" autocomplete="off" placeholder="Deixe vazio para desligar o catálogo de atacado">
+                    <span class="text-muted" style="font-size:12px;">Link para mandar aos lojistas: <strong>seusite.com/atacado</strong>. Trocar a senha derruba quem já tinha entrado.</span>
+                </div>
+                <div class="form-group full somente-admin"><label>Frase no topo do atacado</label><input type="text" id="c-mensagem-atacado" maxlength="200"></div>
             </div>
             <div class="flex-between mt-16">
                 <button type="button" class="btn btn-secondary" onclick="fecharConfig()">Cancelar</button>

@@ -92,7 +92,7 @@ const api = {
         remover: (id) => apiRequest(`/fornecedores/${id}`, { method: 'DELETE' })
     },
     pedidos: {
-        listar: () => apiRequest('/pedidos'),
+        listar: (params = '') => apiRequest(`/pedidos${params}`),
         proximoNumero: () => apiRequest('/pedidos/proximo-numero'),
         buscar: (id) => apiRequest(`/pedidos/${id}`),
         criar: (dados) => apiRequest('/pedidos', { method: 'POST', body: JSON.stringify(dados) }),

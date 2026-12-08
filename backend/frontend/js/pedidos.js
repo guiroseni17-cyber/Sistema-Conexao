@@ -7,7 +7,8 @@ const statusBadge = {
 async function carregarPedidos() {
     const tabela = document.getElementById('tabela-pedidos');
     try {
-        const pedidos = await api.pedidos.listar();
+        // Cada tela lista o seu tipo: pedidos.html = varejo, pedidos-atacado.html = atacado
+        const pedidos = await api.pedidos.listar(`?tipo=${window.PEDIDOS_TIPO || 'varejo'}`);
         tabela.innerHTML = pedidos.length ? pedidos.map(p => `
             <tr>
                 <td><strong>#${p.id}</strong></td>

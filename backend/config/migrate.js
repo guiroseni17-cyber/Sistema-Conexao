@@ -14,6 +14,8 @@ const COLUNAS = [
     // Catálogo online: só aparece no link público se "no_catalogo" estiver ligado
     ['produtos', 'no_catalogo', 'BOOLEAN NOT NULL DEFAULT FALSE'],
     ['produtos', 'descricao_catalogo', 'TEXT NULL'],
+    // Tipo do pedido: 'varejo' (consumidor final) ou 'atacado' (venda para lojista)
+    ['pedidos', 'tipo', "VARCHAR(10) NOT NULL DEFAULT 'varejo'"],
     ['pedidos', 'frete', 'DECIMAL(10,2) NOT NULL DEFAULT 0'],
     ['pedidos', 'desconto', 'DECIMAL(10,2) NOT NULL DEFAULT 0'],
     ['pedido_trocas', 'preco_compra', 'DECIMAL(10,2) NULL'],

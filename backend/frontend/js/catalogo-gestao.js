@@ -299,6 +299,8 @@ async function abrirConfig() {
         document.getElementById('c-endereco').value = c.endereco || '';
         document.getElementById('c-mensagem').value = c.mensagem_topo || '';
         document.getElementById('c-horas').value = c.horas_reserva || 24;
+        document.getElementById('c-senha-atacado').value = c.senha_atacado || '';
+        document.getElementById('c-mensagem-atacado').value = c.mensagem_atacado || '';
         document.getElementById('modal-config').style.display = 'flex';
     } catch (err) { alert(err.message); }
 }
@@ -312,7 +314,9 @@ document.getElementById('form-config').addEventListener('submit', async (e) => {
             whatsapp: document.getElementById('c-whatsapp').value,
             endereco: document.getElementById('c-endereco').value,
             mensagem_topo: document.getElementById('c-mensagem').value,
-            horas_reserva: document.getElementById('c-horas').value
+            horas_reserva: document.getElementById('c-horas').value,
+            senha_atacado: document.getElementById('c-senha-atacado').value,
+            mensagem_atacado: document.getElementById('c-mensagem-atacado').value
         });
         fecharConfig();
     } catch (err) { alert('Erro ao salvar: ' + err.message); }

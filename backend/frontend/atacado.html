@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Catálogo de atacado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg:#F9F6F2; --fg:#12161D; --card:#fff; --primary:#F15B00; --muted:#F1EEE9; --muted-fg:#5E646C;
+    --border:#E1DDD7; --green:#1C985A; --red:#DF202E;
+    --grad:linear-gradient(135deg,#F77200,#E2381C);
+    --shadow:0 1px 2px rgba(18,22,29,.05),0 8px 24px -12px rgba(18,22,29,.18);
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+html { -webkit-text-size-adjust:100%; }
+body { font-family:'Manrope',-apple-system,system-ui,sans-serif; background:var(--bg); color:var(--fg); line-height:1.45; padding-bottom:calc(90px + env(safe-area-inset-bottom)); }
+button, input { font:inherit; }
+button { cursor:pointer; }
+
+.topo { background:linear-gradient(140deg,#1A2029,#0C1016); color:#fff; padding:calc(18px + env(safe-area-inset-top)) 18px 22px; }
+.topo-in { max-width:1100px; margin:0 auto; }
+.marca { font-family:'Sora',sans-serif; font-weight:700; font-size:22px; }
+.marca small { display:block; font-family:'Manrope',sans-serif; font-weight:500; font-size:13px; color:#CACED4; margin-top:2px; }
+.selo-atacado { display:inline-block; background:var(--grad); color:#fff; font-size:11px; font-weight:800; padding:3px 10px; border-radius:999px; margin-bottom:8px; letter-spacing:.04em; }
+
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:12px; padding:13px 18px; font-weight:800; font-size:15px; text-decoration:none; }
+.btn-primary { background:var(--grad); color:#fff; }
+.btn-wa { background:#25D366; color:#073B1B; }
+.btn:disabled { background:#cfcac2; color:#fff; cursor:not-allowed; }
+
+/* Tela de senha */
+.entrada { max-width:380px; margin:48px auto; padding:0 18px; }
+.entrada .caixa { background:#fff; border-radius:18px; box-shadow:var(--shadow); padding:26px 22px; }
+.entrada h1 { font-family:'Sora',sans-serif; font-size:20px; margin-bottom:6px; }
+.entrada p { color:var(--muted-fg); font-size:14px; margin-bottom:16px; }
+.campo { width:100%; padding:13px 14px; border:1px solid var(--border); border-radius:12px; font-size:16px; background:#fff; margin-bottom:12px; }
+.campo:focus { outline:2px solid var(--primary); border-color:transparent; }
+.erro { color:var(--red); font-weight:700; font-size:13.5px; margin-bottom:10px; min-height:18px; }
+
+/* Lista */
+.filtros { max-width:1100px; margin:0 auto; padding:16px 16px 4px; }
+.chips { display:flex; gap:8px; overflow-x:auto; padding:12px 0 4px; scrollbar-width:none; }
+.chips::-webkit-scrollbar { display:none; }
+.chip { flex:0 0 auto; border:1px solid var(--border); background:#fff; color:var(--muted-fg); border-radius:999px; padding:8px 16px; font-weight:700; font-size:14px; }
+.chip.ativo { background:var(--fg); color:#fff; border-color:var(--fg); }
+.grade { max-width:1100px; margin:0 auto; padding:12px 16px 40px; display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+@media (min-width:700px) { .grade { grid-template-columns:repeat(3,1fr); gap:16px; } }
+@media (min-width:980px) { .grade { grid-template-columns:repeat(4,1fr); } }
+.card { background:var(--card); border-radius:16px; overflow:hidden; box-shadow:var(--shadow); display:flex; flex-direction:column; }
+.foto { aspect-ratio:1; background:var(--muted); display:flex; align-items:center; justify-content:center; font-size:46px; }
+.foto img { width:100%; height:100%; object-fit:cover; display:block; }
+.card-info { padding:12px 12px 14px; display:flex; flex-direction:column; gap:6px; flex:1; }
+.card-nome { font-weight:800; font-size:15px; line-height:1.25; }
+.tags { display:flex; flex-wrap:wrap; gap:5px; }
+.tag { background:var(--muted); color:var(--muted-fg); font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:999px; }
+.tag.bat { background:#E3F6EB; color:#0F6B3C; }
+.preco { font-family:'Sora',sans-serif; font-weight:700; font-size:19px; margin-top:auto; padding-top:4px; }
+.estoque { font-size:12px; color:var(--muted-fg); font-weight:600; }
+.qtd { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
+.qtd button { width:38px; height:38px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:20px; font-weight:800; }
+.qtd span { font-weight:800; font-size:17px; min-width:24px; text-align:center; }
+.vazio { max-width:1100px; margin:40px auto; padding:0 16px; text-align:center; color:var(--muted-fg); }
+
+/* Barra do pedido */
+.barra { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--border); box-shadow:0 -8px 24px -12px rgba(18,22,29,.25); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); display:none; }
+.barra-in { max-width:1100px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.barra .tot { font-weight:800; }
+.barra .tot small { display:block; font-weight:600; color:var(--muted-fg); font-size:12.5px; }
+</style>
+</head>
+<body>
+
+<div id="tela-senha" class="entrada">
+    <div class="caixa">
+        <h1>🏪 Catálogo de atacado</h1>
+        <p>Acesso exclusivo para lojistas. Digite a senha que a loja te passou.</p>
+        <input id="senha" class="campo" type="password" placeholder="Senha de acesso" autocomplete="current-password">
+        <div id="erro-senha" class="erro"></div>
+        <button id="btn-entrar" class="btn btn-primary" style="width:100%;">Entrar</button>
+    </div>
+</div>
+
+<div id="tela-catalogo" style="display:none;">
+    <header class="topo"><div class="topo-in">
+        <span class="selo-atacado">ATACADO · SÓ LOJISTAS</span>
+        <div class="marca"><span id="nome-loja">Catálogo</span><small id="frase-topo"></small></div>
+    </div></header>
+
+    <div class="filtros">
+        <input id="busca" class="campo" type="search" placeholder="Buscar modelo…" style="margin-bottom:0;">
+        <div class="chips" id="chips"></div>
+    </div>
+
+    <main class="grade" id="grade"></main>
+    <div class="vazio" id="vazio" style="display:none;">Nenhum aparelho encontrado.</div>
+</div>
+
+<div class="barra" id="barra">
+    <div class="barra-in">
+        <div class="tot"><span id="barra-itens"></span><small id="barra-total"></small></div>
+        <button id="btn-enviar" class="btn btn-wa">Enviar pedido no WhatsApp</button>
+    </div>
+</div>
+
+<script>
+const ROTULO_COND = { novo: 'Novo', seminovo_excelente: 'Seminovo · Excelente', seminovo_bom: 'Seminovo · Bom', seminovo_regular: 'Seminovo · Regular' };
+const ROTULO_CAT = { iphone: 'iPhone', acessorio: 'Acessórios' };
+const CHAVE = 'atacado_token';
+
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const moeda = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+let loja = {};
+let produtos = [];
+let filtroCat = 'todos';
+const carrinho = new Map(); // id -> quantidade
+
+function lerToken() { try { return sessionStorage.getItem(CHAVE); } catch (e) { return null; } }
+function guardarToken(t) { try { sessionStorage.setItem(CHAVE, t); } catch (e) { /* segue sem guardar */ } }
+function limparToken() { try { sessionStorage.removeItem(CHAVE); } catch (e) { /* ok */ } }
+
+function mostrarSenha(msg) {
+    document.getElementById('tela-catalogo').style.display = 'none';
+    document.getElementById('barra').style.display = 'none';
+    document.getElementById('tela-senha').style.display = 'block';
+    document.getElementById('erro-senha').textContent = msg || '';
+}
+
+async function entrar() {
+    const campo = document.getElementById('senha');
+    const btn = document.getElementById('btn-entrar');
+    btn.disabled = true;
+    try {
+        const r = await fetch('/api/catalogo-atacado/entrar', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ senha: campo.value })
+        });
+        const dados = await r.json().catch(() => ({}));
+        if (!r.ok) { document.getElementById('erro-senha').textContent = dados.erro || 'Não foi possível entrar.'; return; }
+        guardarToken(dados.token);
+        campo.value = '';
+        await carregar();
+    } catch (e) {
+        document.getElementById('erro-senha').textContent = 'Sem conexão. Tente de novo.';
+    } finally { btn.disabled = false; }
+}
+
+async function carregar() {
+    const token = lerToken();
+    if (!token) return mostrarSenha('');
+    try {
+        const r = await fetch('/api/catalogo-atacado', { headers: { Authorization: 'Bearer ' + token } });
+        if (r.status === 401) { limparToken(); return mostrarSenha('Acesso expirado. Entre de novo.'); }
+        const dados = await r.json();
+        if (!r.ok) throw new Error(dados.erro || 'Erro');
+        loja = dados.loja; produtos = dados.produtos;
+        document.getElementById('nome-loja').textContent = loja.nome || 'Catálogo';
+        document.getElementById('frase-topo').textContent = loja.mensagem_topo || '';
+        document.title = (loja.nome || 'Loja') + ' · Atacado';
+        document.getElementById('tela-senha').style.display = 'none';
+        document.getElementById('tela-catalogo').style.display = 'block';
+        desenharChips();
+        desenhar();
+        atualizarBarra();
+    } catch (e) {
+        mostrarSenha('Não foi possível carregar o catálogo agora.');
+    }
+}
+
+function desenharChips() {
+    const cats = [...new Set(produtos.map(p => p.categoria))];
+    const lista = ['todos', ...cats];
+    document.getElementById('chips').innerHTML = lista.map(c =>
+        `<button class="chip ${c === filtroCat ? 'ativo' : ''}" data-cat="${esc(c)}">${c === 'todos' ? 'Todos' : esc(ROTULO_CAT[c] || c)}</button>`).join('');
+}
+
+function tagsDe(p) {
+    const t = [];
+    if (p.categoria === 'iphone' && p.condicao && ROTULO_COND[p.condicao]) t.push(`<span class="tag">${ROTULO_COND[p.condicao]}</span>`);
+    if (p.bateria) t.push(`<span class="tag bat">🔋 ${esc(p.bateria)}%</span>`);
+    if (p.garantia && p.garantia !== 'Sem garantia') t.push(`<span class="tag">Garantia ${esc(p.garantia)}</span>`);
+    return t.join('');
+}
+
+function desenhar() {
+    const termo = document.getElementById('busca').value.trim().toLowerCase();
+    const lista = produtos.filter(p =>
+        (filtroCat === 'todos' || p.categoria === filtroCat) &&
+        (!termo || (p.nome + ' ' + (p.modelo || '')).toLowerCase().includes(termo)));
+    document.getElementById('vazio').style.display = lista.length ? 'none' : 'block';
+    document.getElementById('grade').innerHTML = lista.map(p => `
+        <div class="card">
+            <div class="foto">${p.capa_id ? `<img loading="lazy" src="/api/catalogo/midia/${Number(p.capa_id)}" alt="${esc(p.nome)}">` : '📱'}</div>
+            <div class="card-info">
+                <div class="card-nome">${esc(p.nome)}</div>
+                <div class="tags">${tagsDe(p)}</div>
+                <div class="estoque">${p.disponiveis} ${p.disponiveis === 1 ? 'disponível' : 'disponíveis'}</div>
+                <div class="preco">${moeda(p.preco)}</div>
+                <div class="qtd">
+                    <button data-menos="${p.id}" aria-label="Diminuir">−</button>
+                    <span id="q-${p.id}">${carrinho.get(p.id) || 0}</span>
+                    <button data-mais="${p.id}" aria-label="Aumentar">+</button>
+                </div>
+            </div>
+        </div>`).join('');
+}
+
+function mudar(id, delta) {
+    const p = produtos.find(x => x.id === id);
+    if (!p) return;
+    const nova = Math.min(Math.max((carrinho.get(id) || 0) + delta, 0), p.disponiveis);
+    if (nova === 0) carrinho.delete(id); else carrinho.set(id, nova);
+    const el = document.getElementById('q-' + id);
+    if (el) el.textContent = nova;
+    atualizarBarra();
+}
+
+function resumo() {
+    let itens = 0, total = 0;
+    carrinho.forEach((q, id) => {
+        const p = produtos.find(x => x.id === id);
+        if (p) { itens += q; total += q * p.preco; }
+    });
+    return { itens, total };
+}
+
+function atualizarBarra() {
+    const { itens, total } = resumo();
+    const barra = document.getElementById('barra');
+    barra.style.display = itens ? 'block' : 'none';
+    document.getElementById('barra-itens').textContent = itens === 1 ? '1 aparelho no pedido' : `${itens} aparelhos no pedido`;
+    document.getElementById('barra-total').textContent = 'Total: ' + moeda(total);
+}
+
+function enviarWhatsApp() {
+    const { itens, total } = resumo();
+    if (!itens) return;
+    const linhas = [];
+    carrinho.forEach((q, id) => {
+        const p = produtos.find(x => x.id === id);
+        if (p) linhas.push(`• ${q}x ${p.nome} — ${moeda(p.preco)} cada`);
+    });
+    const texto = `Olá! Quero fazer um pedido de atacado:\n\n${linhas.join('\n')}\n\nTotal: ${moeda(total)}\n\nMeu nome / loja: `;
+    if (!loja.whatsapp) { alert('A loja ainda não cadastrou um WhatsApp para receber pedidos.'); return; }
+    window.open(`https://wa.me/${loja.whatsapp}?text=${encodeURIComponent(texto)}`, '_blank');
+}
+
+document.getElementById('btn-entrar').addEventListener('click', entrar);
+document.getElementById('senha').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+document.getElementById('busca').addEventListener('input', desenhar);
+document.getElementById('btn-enviar').addEventListener('click', enviarWhatsApp);
+document.getElementById('chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    filtroCat = b.dataset.cat;
+    desenharChips(); desenhar();
+});
+document.getElementById('grade').addEventListener('click', e => {
+    const mais = e.target.closest('[data-mais]'), menos = e.target.closest('[data-menos]');
+    if (mais) mudar(Number(mais.dataset.mais), 1);
+    if (menos) mudar(Number(menos.dataset.menos), -1);
+});
+
+carregar();
+</script>
+</body>
+</html>

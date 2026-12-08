@@ -3,6 +3,32 @@ document.addEventListener("DOMContentLoaded", () => {
     // Modo edição: novo-pedido.html?id=123
     const pedidoEditId = new URLSearchParams(window.location.search).get("id");
     let pedidoEditando = null; // guarda o pedido carregado quando estamos editando
+
+    // Pedido de ATACADO (só lojista, preço de atacado): novo-pedido.html?tipo=atacado
+    // Ao editar, o modo vem do próprio pedido (pedido.tipo).
+    let modoAtacado = false;
+    function aplicarModoAtacado() {
+        modoAtacado = true;
+        window.CLIENTE_SO_LOJISTA = true;
+        const titulo = document.querySelector(".page-title");
+        if (titulo && !titulo.querySelector(".badge-atacado")) {
+            titulo.insertAdjacentHTML("beforeend", ' <span class="badge badge-amber badge-atacado">ATACADO</span>');
+        }
+        if (!pedidoEditId) {
+            if (titulo) titulo.firstChild.textContent = "Nova venda — atacado";
+            const sub = document.querySelector(".page-subtitle");
+            if (sub) sub.textContent = "Venda para lojista: só clientes lojistas, com o preço de atacado";
+            document.title = "Nova venda atacado - Strock Phone";
+        }
+        const ver = document.querySelector('a[href="pedidos.html"]');
+        if (ver) ver.href = "pedidos-atacado.html";
+    }
+    // Preço sugerido na linha do pedido: atacado quando for pedido de atacado (e o item tiver preço de atacado)
+    function precoSugerido(p) {
+        if (modoAtacado && Number(p.preco_venda_atacado) > 0) return Number(p.preco_venda_atacado);
+        return Number(p.preco_venda);
+    }
+    if (new URLSearchParams(window.location.search).get("tipo") === "atacado") aplicarModoAtacado();
     let upgradeAtivo = false;  // true quando o cartão de upgrade está aberto
     let upgrades = [];         // aparelhos já confirmados nesta tela (ainda não salvos)
     let trocasSalvas = [];     // aparelhos que o pedido editado já tinha (somente leitura)
@@ -118,10 +144,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 filtrados.forEach(prod => {
                     const item = document.createElement("div");
                     item.className = "sugestao-item";
-                    item.textContent = `${descricaoProduto(prod)} — R$ ${Number(prod.preco_venda).toFixed(2)} (estoque: ${prod.quantidade})`;
+                    const semAtacado = modoAtacado && !(Number(prod.preco_venda_atacado) > 0);
+                    item.textContent = `${descricaoProduto(prod)} — R$ ${precoSugerido(prod).toFixed(2)}${semAtacado ? " (sem preço de atacado, mostrando varejo)" : ""} (estoque: ${prod.quantidade})`;
                     item.addEventListener("click", () => {
                         inputBusca.value = descricaoProduto(prod);
-                        inputUnit.value = Number(prod.preco_venda).toFixed(2);
+                        inputUnit.value = precoSugerido(prod).toFixed(2);
                         linha.dataset.produtoId = prod.id;
                         boxSugestoes.style.display = "none";
                         calcularTotais();
@@ -205,7 +232,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         debounceCliente = setTimeout(async () => {
             try {
-                const encontrados = await api.clientes.listar(`?busca=${encodeURIComponent(termo)}`);
+                const encontrados = await api.clientes.listar(`?busca=${encodeURIComponent(termo)}${modoAtacado ? "&lojista=1" : ""}`);
                 boxSugestoesCliente.innerHTML = "";
                 if (encontrados.length === 0) {
                     boxSugestoesCliente.style.display = "none";
@@ -241,6 +268,7 @@ document.addEventListener("DOMContentLoaded", () => {
         e.preventDefault();
         ClienteModal.abrir({
             nome: inputCliente.value.trim(),
+            lojista: modoAtacado,
             aoSalvar: (cliente) => {
                 inputCliente.value = cliente.nome;
                 inputClienteId.value = cliente.id;
@@ -647,6 +675,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const dados = {
                 cliente_id: Number(inputClienteId.value),
                 vendedor_id: Number(selVendedor.value) || undefined,
+                tipo: modoAtacado ? "atacado" : "varejo",
                 data_pedido: inputData.value ? inputData.value.replace("T", " ") + ":00" : undefined,
                 agendado: !!inputData.value && new Date(inputData.value) > new Date(),
                 itens,
@@ -670,7 +699,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 resultado = await api.pedidos.criar(dados);
                 alert(`Pedido #${resultado.id} criado com sucesso.` + (dados.trocas ? (dados.trocas.length > 1 ? "\nOs aparelhos do upgrade já entraram no estoque." : "\nO aparelho do upgrade já entrou no estoque.") : ""));
             }
-            window.location.href = dados.agendado ? `agenda.html?data=${inputData.value.slice(0, 10)}` : 'pedidos.html';
+            window.location.href = dados.agendado ? `agenda.html?data=${inputData.value.slice(0, 10)}` : (modoAtacado ? 'pedidos-atacado.html' : 'pedidos.html');
         } catch (err) {
             alert('Erro ao salvar pedido: ' + err.message);
         }
@@ -692,6 +721,7 @@ document.addEventListener("DOMContentLoaded", () => {
             document.querySelector(".page-title").textContent = `Editar pedido #${pedido.id}`;
             document.querySelector(".page-subtitle").textContent = "Altere os dados do pedido e salve";
             document.title = `Editar pedido #${pedido.id} - Strock Phone`;
+            if (pedido.tipo === 'atacado') aplicarModoAtacado();
             document.querySelector("#formNovoPedido button[type='submit']").textContent = "Salvar alterações";
 
             // Cliente e vendedor

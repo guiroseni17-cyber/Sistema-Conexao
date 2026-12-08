@@ -94,6 +94,7 @@
             fechar();
             ClienteModal.abrir({
                 nome,
+                lojista: !!window.CLIENTE_SO_LOJISTA,
                 aoSalvar: (cliente) => { if (aoEscolher) aoEscolher(cliente); }
             });
         });
@@ -121,7 +122,11 @@
         const minha = ++seq;
         try {
             const t = termo.trim();
-            const dados = await api.clientes.listar(t ? `?busca=${encodeURIComponent(t)}` : '');
+            // Pedido de atacado: a busca só traz lojistas (cliente que não é consumidor final)
+            const filtros = [];
+            if (t) filtros.push(`busca=${encodeURIComponent(t)}`);
+            if (window.CLIENTE_SO_LOJISTA) filtros.push('lojista=1');
+            const dados = await api.clientes.listar(filtros.length ? `?${filtros.join('&')}` : '');
             if (minha !== seq) return; // chegou resposta de uma busca mais antiga
             clientes = dados;
             desenharLista();

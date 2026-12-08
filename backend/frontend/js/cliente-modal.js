@@ -322,8 +322,10 @@
                 alert('Não foi possível carregar o cliente: ' + err.message);
                 return;
             }
-        } else if (opcoes.nome) {
-            $('cm-nome').value = opcoes.nome;
+        } else {
+            if (opcoes.nome) $('cm-nome').value = opcoes.nome;
+            // Cadastro feito dentro de um pedido de atacado: já nasce como lojista
+            if (opcoes.lojista) $('cm-consumidor').checked = false;
         }
 
         fundo.style.display = 'flex';

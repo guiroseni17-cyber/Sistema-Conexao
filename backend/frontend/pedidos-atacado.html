@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pedidos de atacado - Strock Phone</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+    /* Esta tela ocupa a largura toda da página e a tabela se ajusta, sem barra de rolagem */
+    .topbar, .content { max-width: none; }
+    .tabela-pedidos { table-layout: auto; }
+    .tabela-pedidos thead th, .tabela-pedidos tbody td { padding-left: 12px; padding-right: 12px; }
+    .tabela-pedidos .btn { white-space: nowrap; }
+    .tabela-pedidos .row-actions { flex-wrap: wrap; }
+    .tabela-pedidos td:first-child, .tabela-pedidos td:nth-child(n+4):not(:last-child) { white-space: nowrap; }
+    @media (min-width: 1250px) { .tabela-pedidos td:last-child { min-width: 330px; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+    <aside class="sidebar">
+        <div class="brand"><span class="mark">忍</span> Strock Phone</div>
+        <div class="nav-section-label">Principal</div>
+        <a href="index.html" class="nav-item"><span class="icon">▤</span> Dashboard</a>
+        <a href="agenda.html" class="nav-item"><span class="icon">📅</span> Agenda</a>
+        <a href="pedidos.html" class="nav-item"><span class="icon">🧾</span> Pedidos de venda</a>
+        <a href="pedidos-atacado.html" class="nav-item active"><span class="icon">🏪</span> Pedidos atacado</a>
+        <a href="compras.html" class="nav-item"><span class="icon">📥</span> Compras</a>
+        <a href="relatorios.html" class="nav-item"><span class="icon">📊</span> Relatórios</a>
+        <a href="lucro-real.html" class="nav-item somente-admin"><span class="icon">💰</span> Lucro real</a>
+        <div class="nav-section-label">Cadastros</div>
+        <a href="produtos.html" class="nav-item"><span class="icon">📦</span> Estoque</a>
+        <a href="produtos-pai.html" class="nav-item"><span class="icon">🗂</span> Produtos pai</a>
+        <a href="clientes.html" class="nav-item"><span class="icon">👤</span> Clientes</a>
+        <a href="fornecedores.html" class="nav-item"><span class="icon">🚚</span> Fornecedores</a>
+        <a href="equipe.html" class="nav-item somente-admin"><span class="icon">🧑‍💼</span> Equipe</a>
+        <div class="sidebar-footer">
+            <div id="usuario-logado" style="color:#fff; font-weight:600; margin-bottom:8px; font-size:13px;"></div>
+            <a href="minha-conta.html" style="display:block; margin-bottom:8px;">Trocar minha senha</a>
+            <a href="#" class="sair-link" onclick="logout()">Sair</a>
+        </div>
+    </aside>
+
+    <div class="main">
+        <div class="topbar">
+            <div>
+                <div class="page-title">Pedidos de atacado</div>
+                <div class="page-subtitle">Vendas para lojistas, com o preço de atacado</div>
+            </div>
+            <a href="novo-pedido.html?tipo=atacado" class="btn btn-primary">+ Novo pedido de atacado</a>
+        </div>
+
+        <div class="content">
+            <div class="panel">
+                <table class="tabela-pedidos">
+                    <thead>
+                        <tr>
+                            <th>Pedido</th><th>Cliente</th><th>Vendedor</th><th>Data</th><th>Troca?</th>
+                            <th class="text-right">Total</th><th class="text-right">A pagar</th><th>Status</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-pedidos">
+                        <tr><td colspan="9" class="text-muted">Carregando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>window.PEDIDOS_TIPO = 'atacado';</script>
+<script src="js/pedidos.js"></script>
+</body>
+</html>
