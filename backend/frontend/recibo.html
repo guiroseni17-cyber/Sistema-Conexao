@@ -51,7 +51,9 @@
     .rec-nav a.destaque { background: var(--accent); border-color: var(--accent); color: #fff; }
     .rec-nav a.destaque:hover { background: var(--accent-dark); }
     /* Durante a geração do PDF o recibo ocupa uma largura fixa, igual em qualquer tela */
-    .rec.gerando-pdf { width: 794px; max-width: none; margin: 0; padding: 0; overflow: visible; }
+    .rec.gerando-pdf { width: 100%; max-width: none; margin: 0; padding: 0; overflow: visible; box-shadow: none; }
+    .rec.gerando-pdf tr, .rec.gerando-pdf .rec-assinaturas { break-inside: avoid; page-break-inside: avoid; }
+    .rec.gerando-pdf #r-garantia { margin-top: 0; padding-top: 0; border-top: 0; font-size: 8px; line-height: 1.3; }
     .rec-acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; }
 
     @media (max-width: 640px) {
