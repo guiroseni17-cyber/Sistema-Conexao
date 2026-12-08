@@ -406,3 +406,89 @@ document.addEventListener('DOMContentLoaded', () => {
     link.innerHTML = '<span class="icon">🛍</span> Catálogo';
     estoque.insertAdjacentElement('afterend', link);
 });
+
+
+// ---------- Menu organizado em grupos ----------
+// Agrupa os links do menu em menus suspensos (Vendas, Estoque, Resultados) para a barra não ficar
+// com 12 itens soltos. Roda por último de propósito: Meta do mês e Catálogo já foram colocados no menu.
+document.addEventListener('DOMContentLoaded', () => {
+    const barra = document.querySelector('.sidebar');
+    if (!barra || barra.querySelector('.nav-grupo[data-grupo]')) return;
+
+    // Ordem final da barra: texto = link solto; objeto = menu suspenso
+    const LAYOUT = [
+        'index.html',
+        'agenda.html',
+        { id: 'vendas', nome: 'Vendas', extras: ['novo-pedido.html'],
+          itens: ['pedidos.html', 'pedidos-atacado.html', 'clientes.html'] },
+        { id: 'estoque', nome: 'Estoque', extras: ['nova-compra.html'],
+          itens: ['produtos.html', 'produtos-pai.html', 'catalogo-gestao.html', 'compras.html', 'fornecedores.html'] },
+        { id: 'resultados', nome: 'Resultados',
+          itens: ['relatorios.html', 'metas.html'] }
+    ];
+
+    const pagina = window.location.pathname.split('/').pop() || 'index.html';
+    const link = (href) => barra.querySelector(`:scope > a.nav-item[href="${href}"]`);
+    const visivel = (a) => a && a.style.display !== 'none';
+
+    // Os novos itens entram antes do menu "Administração" (ou do rodapé, para vendedor)
+    const ancora = barra.querySelector(':scope > .nav-grupo') || barra.querySelector(':scope > .sidebar-footer');
+    const colocar = (el) => ancora ? barra.insertBefore(el, ancora) : barra.appendChild(el);
+
+    const grupos = [];
+
+    LAYOUT.forEach((entrada) => {
+        if (typeof entrada === 'string') {
+            const a = link(entrada);
+            if (a) colocar(a);
+            return;
+        }
+
+        const links = entrada.itens.map(link).filter(Boolean);
+        const visiveis = links.filter(visivel);
+        if (visiveis.length === 0) { links.forEach(colocar); return; }          // nada permitido: segue escondido
+        if (visiveis.length === 1) { links.forEach(colocar); return; }          // só um item: fica solto, sem menu
+
+        const ativo = entrada.itens.concat(entrada.extras || []).includes(pagina);
+        const grupo = document.createElement('div');
+        grupo.className = 'nav-grupo' + (ativo ? ' aberto-ativo' : '');
+        grupo.dataset.grupo = entrada.id;
+        grupo.innerHTML = `
+            <button type="button" class="nav-item nav-grupo-btn${ativo ? ' active' : ''}" aria-haspopup="true" aria-expanded="false">
+                <span class="icon"></span> ${entrada.nome} <span class="seta">▾</span>
+            </button>
+            <div class="nav-submenu"></div>`;
+        const sub = grupo.querySelector('.nav-submenu');
+        links.forEach(a => sub.appendChild(a));
+        colocar(grupo);
+        grupos.push(grupo);
+    });
+
+    const fecharTodos = (exceto) => grupos.forEach(g => {
+        if (g === exceto) return;
+        g.classList.remove('aberto');
+        g.querySelector('.nav-grupo-btn').setAttribute('aria-expanded', 'false');
+    });
+
+    grupos.forEach((grupo) => {
+        const botao = grupo.querySelector('.nav-grupo-btn');
+        botao.addEventListener('click', () => {
+            const abrir = !grupo.classList.contains('aberto');
+            fecharTodos(grupo);
+            // fecha também o menu Administração, que tem a própria lógica
+            document.querySelectorAll('.nav-grupo:not([data-grupo]).aberto').forEach(g => g.classList.remove('aberto'));
+            if (abrir) grupo.classList.toggle('alinha-direita', botao.getBoundingClientRect().left + 230 > window.innerWidth);
+            grupo.classList.toggle('aberto', abrir);
+            botao.setAttribute('aria-expanded', String(abrir));
+        });
+    });
+    // Captura: funciona mesmo quando o menu Administração impede a propagação do clique
+    document.addEventListener('click', (e) => {
+        grupos.forEach(g => {
+            if (g.contains(e.target)) return;
+            g.classList.remove('aberto');
+            g.querySelector('.nav-grupo-btn').setAttribute('aria-expanded', 'false');
+        });
+    }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharTodos(); });
+});
