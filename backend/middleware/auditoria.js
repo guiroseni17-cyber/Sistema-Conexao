@@ -154,6 +154,9 @@ const REGRAS = [
     { m: 'PUT', re: /^\/pedidos\/(\d+)\/concluir$/, area: 'Pedidos', acao: 'pedido.concluir', entidade: 'pedido', tabela: 'pedidos',
       desc: c => `Fechou (concluiu) o pedido #${c.id}` + (c.antes ? ` de ${c.antes.cliente || '—'} (${dinheiro(c.antes.valor_total)})` : '') },
 
+    { m: 'PUT', re: /^\/pedidos\/(\d+)\/status$/, area: 'Pedidos', acao: 'pedido.status', entidade: 'pedido', tabela: 'pedidos',
+      desc: c => `Mudou o status do pedido #${c.id} de \"${c.antes?.status || '—'}\" para \"${c.body?.status || '—'}\"` },
+
     // Estoque / produtos
     { m: 'POST', re: /^\/produtos$/, area: 'Estoque', acao: 'produto.criar', entidade: 'produto', tabela: 'produtos',
       desc: c => `Cadastrou o produto "${c.depois?.nome || c.body?.nome || ''}" no estoque (#${c.id})` },

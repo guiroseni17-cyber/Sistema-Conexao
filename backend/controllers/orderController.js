@@ -108,6 +108,40 @@ async function registrarTroca(connection, pedidoId, troca, usuarioId) {
     return valorAbatido;
 }
 
+// Status que um pedido pode ter (o select da tela Pedidos usa exatamente estes)
+const STATUS_VALIDOS = ['aberto', 'finalizado', 'cancelado', 'comprar_aparelho'];
+
+// Aparelhos "a comprar": o cliente quer um aparelho que NÃO está no estoque. Em vez de um produto
+// do estoque, a linha guarda a VARIAÇÃO do produto pai como referência de qual aparelho comprar.
+function normalizarComprar(lista) {
+    return (Array.isArray(lista) ? lista : [])
+        .map(c => ({
+            modelo_base_id: Number(c && c.modelo_base_id) || null,
+            quantidade: Math.floor(Number(c && c.quantidade)) || 0,
+            preco_unitario: Math.max(0, Number(c && c.preco_unitario) || 0),
+            observacao: String((c && c.observacao) || '').trim().slice(0, 255) || null
+        }))
+        .filter(c => c.modelo_base_id || c.quantidade > 0);
+}
+
+async function gravarComprar(connection, pedidoId, lista) {
+    for (const c of lista) {
+        if (!c.modelo_base_id) throw erroNegocio('Escolha, na lista de produtos pai, qual aparelho precisa ser comprado.');
+        if (c.quantidade <= 0) throw erroNegocio('Informe uma quantidade válida para o aparelho a comprar.');
+        const [bases] = await connection.query(
+            'SELECT id, nome FROM modelos_base WHERE id = ? AND ativo = TRUE', [c.modelo_base_id]
+        );
+        if (bases.length === 0) throw erroNegocio('Um dos aparelhos a comprar não existe mais nos produtos pai. Escolha outro.');
+        await connection.query(
+            `INSERT INTO pedido_aparelhos_comprar (pedido_id, modelo_base_id, nome, quantidade, preco_unitario, observacao)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [pedidoId, bases[0].id, bases[0].nome, c.quantidade, c.preco_unitario, c.observacao]
+        );
+    }
+}
+
+const somaComprar = lista => lista.reduce((s, c) => s + c.quantidade * c.preco_unitario, 0);
+
 // Próximo número de pedido (o mesmo id que o pedido vai receber ao ser salvo)
 exports.proximoNumero = async (req, res) => {
     const connection = await db.getConnection();
@@ -186,7 +220,9 @@ exports.listar = async (req, res) => {
     try {
         const filtroTipo = ['varejo', 'atacado'].includes(req.query.tipo) ? req.query.tipo : null;
         const [rows] = await db.query(`
-            SELECT p.*, c.nome AS cliente_nome, u.nome AS vendedor_nome
+            SELECT p.*, c.nome AS cliente_nome, u.nome AS vendedor_nome,
+                   (SELECT GROUP_CONCAT(CONCAT(ac.quantidade, 'x ', ac.nome) SEPARATOR ', ')
+                      FROM pedido_aparelhos_comprar ac WHERE ac.pedido_id = p.id) AS aparelhos_comprar
             FROM pedidos p
             JOIN clientes c ON c.id = p.cliente_id
             LEFT JOIN usuarios u ON u.id = p.usuario_id
@@ -238,7 +274,11 @@ exports.buscarPorId = async (req, res) => {
             'SELECT * FROM pedido_pagamentos WHERE pedido_id = ? ORDER BY id ASC', [pedidoId]
         );
 
-        res.json({ ...pedido[0], itens, trocas, pagamentos });
+        const [comprar] = await db.query(
+            'SELECT * FROM pedido_aparelhos_comprar WHERE pedido_id = ? ORDER BY id ASC', [pedidoId]
+        );
+
+        res.json({ ...pedido[0], itens, trocas, pagamentos, comprar });
     } catch (err) {
         res.status(500).json({ erro: 'Erro ao buscar pedido', detalhe: err.message });
     }
@@ -273,15 +313,16 @@ exports.criar = async (req, res) => {
     try {
         await connection.beginTransaction();
 
-        const { cliente_id, pagamentos, itens, troca, trocas, observacoes, data_pedido, agendado, vendedor_id } = req.body;
+        const { cliente_id, pagamentos, troca, trocas, observacoes, data_pedido, agendado, vendedor_id } = req.body;
+        const itens = Array.isArray(req.body.itens) ? req.body.itens : [];
+        const listaComprar = normalizarComprar(req.body.comprar);
         const frete = Math.max(0, Number(req.body.frete) || 0);
         const desconto = Math.max(0, Number(req.body.desconto) || 0);
 
-        if (!cliente_id || !itens || itens.length === 0) {
+        if (!cliente_id || (itens.length === 0 && listaComprar.length === 0)) {
             await connection.rollback();
-            return res.status(400).json({ erro: 'Cliente e ao menos um item vendido são obrigatórios' });
+            return res.status(400).json({ erro: 'Cliente e ao menos um item (do estoque ou aparelho a comprar) são obrigatórios' });
         }
-        if (pedidoRows[0].tipo === 'atacado') await exigirLojista(connection, cliente_id);
 
         const tipoPedido = req.body.tipo === 'atacado' ? 'atacado' : 'varejo';
         if (tipoPedido === 'atacado') await exigirLojista(connection, cliente_id);
@@ -292,8 +333,12 @@ exports.criar = async (req, res) => {
         for (const item of itens) {
             valorTotal += item.quantidade * item.preco_unitario;
         }
+        valorTotal += somaComprar(listaComprar);
         // Frete soma e desconto subtrai: o valor do pedido já sai com eles aplicados
         valorTotal = Math.max(0, valorTotal + frete - desconto);
+
+        // Pedido com aparelho a comprar nasce com o status "Comprar aparelho"
+        const statusInicial = listaComprar.length ? 'comprar_aparelho' : (agendado ? 'aberto' : 'finalizado');
 
         // Aceita vários aparelhos na troca ("trocas") ou um só ("troca", formato antigo)
         const listaTrocas = (Array.isArray(trocas) ? trocas : [troca]).filter(t => t && t.nome);
@@ -305,8 +350,8 @@ exports.criar = async (req, res) => {
             `INSERT INTO pedidos (cliente_id, usuario_id, status, forma_pagamento, valor_total, valor_troca, valor_a_pagar, frete, desconto, observacoes${dataPedidoSql ? ', criado_em' : ''})
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?${dataPedidoSql ? ', ?' : ''})`,
             dataPedidoSql
-                ? [cliente_id, Number(vendedor_id) || req.user?.id || null, agendado ? 'aberto' : 'finalizado', formaPagamentoResumo, valorTotal, valorTroca, valorAPagar, frete, desconto, observacoes || null, dataPedidoSql]
-                : [cliente_id, Number(vendedor_id) || req.user?.id || null, 'finalizado', formaPagamentoResumo, valorTotal, valorTroca, valorAPagar, frete, desconto, observacoes || null]
+                ? [cliente_id, Number(vendedor_id) || req.user?.id || null, statusInicial, formaPagamentoResumo, valorTotal, valorTroca, valorAPagar, frete, desconto, observacoes || null, dataPedidoSql]
+                : [cliente_id, Number(vendedor_id) || req.user?.id || null, statusInicial, formaPagamentoResumo, valorTotal, valorTroca, valorAPagar, frete, desconto, observacoes || null]
         );
         const pedidoId = pedidoResult.insertId;
         if (tipoPedido === 'atacado') {
@@ -355,13 +400,16 @@ exports.criar = async (req, res) => {
             await registrarTroca(connection, pedidoId, t, req.user?.id);
         }
 
+        await gravarComprar(connection, pedidoId, listaComprar);
+
         await connection.commit();
         res.status(201).json({
+            status: statusInicial,
             id: pedidoId,
             valor_total: valorTotal,
             valor_troca: valorTroca,
             valor_a_pagar: valorAPagar,
-            mensagem: (agendado ? 'Pedido agendado com sucesso. ' : 'Pedido criado com sucesso. ') +
+            mensagem: (listaComprar.length ? 'Pedido criado com o status "Comprar aparelho". ' : agendado ? 'Pedido agendado com sucesso. ' : 'Pedido criado com sucesso. ') +
                 (listaTrocas.length === 1 ? 'Aparelho recebido em troca já cadastrado no estoque.'
                     : listaTrocas.length > 1 ? 'Aparelhos recebidos em troca já cadastrados no estoque.' : '')
         });
@@ -397,14 +445,20 @@ exports.editar = async (req, res) => {
             return res.status(400).json({ erro: 'Pedido cancelado não pode ser editado' });
         }
 
-        const { cliente_id, pagamentos, observacoes, itens, valor_troca, vendedor_id, data_pedido, agendado } = req.body;
+        const { cliente_id, pagamentos, observacoes, valor_troca, vendedor_id, data_pedido, agendado } = req.body;
+        const itens = Array.isArray(req.body.itens) ? req.body.itens : [];
+        const listaComprar = normalizarComprar(req.body.comprar);
         // Se a tela não mandar frete/desconto, mantém o que já estava gravado no pedido
         const frete = req.body.frete === undefined ? Number(pedidoRows[0].frete || 0) : Math.max(0, Number(req.body.frete) || 0);
         const desconto = req.body.desconto === undefined ? Number(pedidoRows[0].desconto || 0) : Math.max(0, Number(req.body.desconto) || 0);
-        if (!cliente_id || !itens || itens.length === 0) {
+        if (!cliente_id || (itens.length === 0 && listaComprar.length === 0)) {
             await connection.rollback();
-            return res.status(400).json({ erro: 'Cliente e ao menos um item vendido são obrigatórios' });
+            return res.status(400).json({ erro: 'Cliente e ao menos um item (do estoque ou aparelho a comprar) são obrigatórios' });
         }
+
+        const [[{ jaTinhaComprar }]] = await connection.query(
+            'SELECT COUNT(*) AS jaTinhaComprar FROM pedido_aparelhos_comprar WHERE pedido_id = ?', [pedidoId]
+        );
 
         const [itensAtuais] = await connection.query(
             'SELECT produto_id, quantidade FROM pedido_itens WHERE pedido_id = ?', [pedidoId]
@@ -440,7 +494,21 @@ exports.editar = async (req, res) => {
 
             valorTotal += item.quantidade * item.preco_unitario;
         }
+        valorTotal += somaComprar(listaComprar);
         valorTotal = Math.max(0, valorTotal + frete - desconto);
+
+        await connection.query('DELETE FROM pedido_aparelhos_comprar WHERE pedido_id = ?', [pedidoId]);
+        await gravarComprar(connection, pedidoId, listaComprar);
+
+        // Status: ganhou aparelho a comprar -> "Comprar aparelho"; ficou sem nenhum -> sai desse status.
+        // Se já tinha aparelho a comprar, respeita o status que a pessoa escolheu na lista.
+        let novoStatus = pedidoRows[0].status;
+        if (listaComprar.length) {
+            if (!jaTinhaComprar) novoStatus = 'comprar_aparelho';
+        } else if (novoStatus === 'comprar_aparelho') {
+            novoStatus = 'finalizado';
+        }
+        if (agendado && novoStatus !== 'comprar_aparelho') novoStatus = 'aberto';
 
         // Histórico de estoque: registra só a diferença líquida por produto
         // (positivo = passou a vender mais, negativo = devolveu ao estoque)
@@ -478,9 +546,9 @@ exports.editar = async (req, res) => {
         const formaPagamentoResumo = resumoFormasPagamento(pagamentos);
 
         await connection.query(
-            `UPDATE pedidos SET cliente_id=?, usuario_id=COALESCE(?, usuario_id), criado_em=COALESCE(?, criado_em), status=IF(?, 'aberto', status), forma_pagamento=?, observacoes=?, valor_total=?, valor_troca=?, valor_a_pagar=?, frete=?, desconto=?
+            `UPDATE pedidos SET cliente_id=?, usuario_id=COALESCE(?, usuario_id), criado_em=COALESCE(?, criado_em), status=?, forma_pagamento=?, observacoes=?, valor_total=?, valor_troca=?, valor_a_pagar=?, frete=?, desconto=?
              WHERE id=?`,
-            [cliente_id, Number(vendedor_id) || null, dataPedidoValida(data_pedido), agendado ? 1 : 0, formaPagamentoResumo, observacoes || null, valorTotal, valorTrocaFinal, valorAPagar, frete, desconto, pedidoId]
+            [cliente_id, Number(vendedor_id) || null, dataPedidoValida(data_pedido), novoStatus, formaPagamentoResumo, observacoes || null, valorTotal, valorTrocaFinal, valorAPagar, frete, desconto, pedidoId]
         );
 
         await connection.query('DELETE FROM pedido_pagamentos WHERE pedido_id = ?', [pedidoId]);
@@ -508,49 +576,88 @@ exports.editar = async (req, res) => {
     }
 };
 
+// Cancela o pedido dentro de uma transação já aberta: devolve ao estoque os itens vendidos.
+async function executarCancelamento(connection, pedidoId, usuarioId) {
+    const [pedidoRows] = await connection.query(
+        'SELECT status FROM pedidos WHERE id = ? FOR UPDATE', [pedidoId]
+    );
+    if (pedidoRows.length === 0) {
+        const e = erroNegocio('Pedido não encontrado');
+        e.statusCode = 404;
+        throw e;
+    }
+    if (pedidoRows[0].status === 'cancelado') throw erroNegocio('Pedido já está cancelado');
+
+    const [itens] = await connection.query(
+        'SELECT produto_id, quantidade FROM pedido_itens WHERE pedido_id = ?', [pedidoId]
+    );
+    for (const item of itens) {
+        await connection.query(
+            'UPDATE produtos SET quantidade = quantidade + ? WHERE id = ?',
+            [item.quantidade, item.produto_id]
+        );
+        await connection.query(
+            `INSERT INTO estoque_movimentos (produto_id, tipo, quantidade, referencia, usuario_id)
+             VALUES (?, 'estorno_venda', ?, ?, ?)`,
+            [item.produto_id, item.quantidade, `Cancelamento do Pedido #${pedidoId}`, usuarioId || null]
+        );
+    }
+    await connection.query('UPDATE pedidos SET status = "cancelado" WHERE id = ?', [pedidoId]);
+}
+
+const MSG_CANCELADO = 'Pedido cancelado. Os itens vendidos foram devolvidos ao estoque. Se houve troca, confira manualmente o aparelho recebido no estoque.';
+
 // Cancelar pedido - estorna ao estoque os itens vendidos.
 exports.cancelar = async (req, res) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
+        await executarCancelamento(connection, req.params.id, req.user?.id);
+        await connection.commit();
+        res.json({ mensagem: MSG_CANCELADO });
+    } catch (err) {
+        await connection.rollback();
+        responderErro(res, err, 'Erro ao cancelar pedido');
+    } finally {
+        connection.release();
+    }
+};
 
+// Troca o status direto pela lista de pedidos: Agendado, Finalizado, Comprar aparelho ou Cancelado.
+// Só "Cancelado" mexe no estoque (devolve os itens); os outros só mudam a situação do pedido.
+exports.alterarStatus = async (req, res) => {
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
         const pedidoId = req.params.id;
-        const [pedidoRows] = await connection.query(
-            'SELECT status FROM pedidos WHERE id = ? FOR UPDATE', [pedidoId]
-        );
-        if (pedidoRows.length === 0) {
+        const status = req.body && req.body.status;
+        if (!STATUS_VALIDOS.includes(status)) throw erroNegocio('Status inválido');
+
+        const [rows] = await connection.query('SELECT status FROM pedidos WHERE id = ? FOR UPDATE', [pedidoId]);
+        if (rows.length === 0) {
             await connection.rollback();
             return res.status(404).json({ erro: 'Pedido não encontrado' });
         }
-        if (pedidoRows[0].status === 'cancelado') {
+        const atual = rows[0].status;
+        if (atual === status) {
             await connection.rollback();
-            return res.status(400).json({ erro: 'Pedido já está cancelado' });
+            return res.json({ mensagem: 'O pedido já estava com esse status', status });
+        }
+        if (atual === 'cancelado') {
+            throw erroNegocio('Pedido cancelado não pode ser reaberto, porque os itens já voltaram ao estoque. Faça um novo pedido.');
         }
 
-        const [itens] = await connection.query(
-            'SELECT produto_id, quantidade FROM pedido_itens WHERE pedido_id = ?', [pedidoId]
-        );
-        for (const item of itens) {
-            await connection.query(
-                'UPDATE produtos SET quantidade = quantidade + ? WHERE id = ?',
-                [item.quantidade, item.produto_id]
-            );
-            await connection.query(
-                `INSERT INTO estoque_movimentos (produto_id, tipo, quantidade, referencia, usuario_id)
-                 VALUES (?, 'estorno_venda', ?, ?, ?)`,
-                [item.produto_id, item.quantidade, `Cancelamento do Pedido #${pedidoId}`, req.user?.id || null]
-            );
+        if (status === 'cancelado') {
+            await executarCancelamento(connection, pedidoId, req.user?.id);
+        } else {
+            await connection.query('UPDATE pedidos SET status = ? WHERE id = ?', [status, pedidoId]);
         }
 
-        await connection.query('UPDATE pedidos SET status = "cancelado" WHERE id = ?', [pedidoId]);
         await connection.commit();
-
-        res.json({
-            mensagem: 'Pedido cancelado. Os itens vendidos foram devolvidos ao estoque. Se houve troca, confira manualmente o aparelho recebido no estoque.'
-        });
+        res.json({ mensagem: status === 'cancelado' ? MSG_CANCELADO : 'Status atualizado', status });
     } catch (err) {
         await connection.rollback();
-        res.status(500).json({ erro: 'Erro ao cancelar pedido', detalhe: err.message });
+        responderErro(res, err, 'Erro ao alterar o status do pedido');
     } finally {
         connection.release();
     }

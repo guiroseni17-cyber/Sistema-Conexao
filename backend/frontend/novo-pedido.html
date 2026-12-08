@@ -135,6 +135,11 @@
         .dica-data { min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--text-muted); }
         .dica-data.agendado { color: var(--accent-soft-text); font-weight: 600; }
         #upMais { margin-top: 4px; }
+        .btn-add-comprar { border-color: #2563EB; color: #1D4ED8; }
+        .btn-add-comprar:hover { background: rgba(37,99,235,.08); border-color: #1D4ED8; }
+        .linha-comprar td { background: rgba(37,99,235,.045); }
+        .tag-comprar { display: inline-block; margin-bottom: 6px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(37,99,235,.12); color: #1D4ED8; }
+        .dica-comprar { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: rgba(37,99,235,.07); border: 1px solid rgba(37,99,235,.25); font-size: 13px; color: #1E3A8A; }
         .up-resumo-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--green); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
         .up-resumo-item strong { display: block; font-size: 14px; }
         .up-resumo-item span.det { display: block; font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
@@ -261,7 +266,14 @@
                 </tr>
             </tbody>
         </table>
-        <button type="button" id="btnAddProduto" class="btn-add">+ Adicionar outro produto</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" id="btnAddProduto" class="btn-add">+ Adicionar outro produto</button>
+            <button type="button" id="btnComprarAparelho" class="btn-add btn-add-comprar" title="O cliente quer um aparelho que não está no estoque">🛒 Comprar aparelho</button>
+        </div>
+        <div id="dicaComprar" class="dica-comprar" style="display:none;">
+            🛒 Este pedido tem aparelho para comprar: ele vai ficar com o status <strong>Comprar aparelho</strong>.
+            O produto pai escolhido serve de referência de qual aparelho comprar. Depois que o aparelho chegar, é só mudar o status na lista de pedidos.
+        </div>
 
         </div>
 

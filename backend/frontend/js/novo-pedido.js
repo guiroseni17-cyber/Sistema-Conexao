@@ -89,6 +89,9 @@ document.addEventListener("DOMContentLoaded", () => {
             somaProdutos += totalLinha;
         });
 
+        const dicaComprar = document.getElementById("dicaComprar");
+        if (dicaComprar) dicaComprar.style.display = tabela.querySelector("tr.linha-comprar") ? "block" : "none";
+
         document.getElementById("totalProdutos").value = somaProdutos.toFixed(2);
         const frete = lerValor("totalFrete");
         const desconto = lerValor("totalDesconto");
@@ -189,6 +192,96 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     document.getElementById("btnAddProduto").addEventListener("click", adicionarLinha);
+
+    // ---- COMPRAR APARELHO: linha que NÃO vem do estoque ----
+    // O cliente quer um aparelho que a loja não tem. Em vez de escolher um produto do estoque,
+    // escolhe-se a variação do PRODUTO PAI, que serve de referência de qual aparelho comprar.
+    function normalizarTxt(t) {
+        return String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+
+    function configurarLinhaComprar(linha) {
+        const inputBusca = linha.querySelector(".prod-busca");
+        const box = linha.querySelector(".sugestoes-box");
+        const inputUnit = linha.querySelector(".prod-unit");
+
+        inputBusca.addEventListener("input", () => {
+            linha.dataset.modeloBaseId = "";
+            const palavras = normalizarTxt(inputBusca.value).split(/\s+/).filter(Boolean);
+            box.innerHTML = "";
+            if (!palavras.length) { box.style.display = "none"; return; }
+
+            const achados = catalogoPais
+                .filter(m => m.categoria === "iphone")
+                .filter(m => {
+                    const texto = normalizarTxt([m.nome, m.pai_nome, m.marca, m.rotulo].filter(Boolean).join(" "));
+                    return palavras.every(w => texto.includes(w));
+                })
+                .slice(0, 40);
+
+            if (!achados.length) {
+                const vazio = document.createElement("div");
+                vazio.className = "sugestao-item";
+                vazio.textContent = catalogoPais.length ? "Nenhuma variação encontrada nos produtos pai." : "Nenhum produto pai cadastrado (ou ainda carregando).";
+                box.appendChild(vazio);
+                box.style.display = "block";
+                return;
+            }
+            box.style.display = "block";
+            achados.forEach(m => {
+                const item = document.createElement("div");
+                item.className = "sugestao-item";
+                const preco = Number(m.preco_venda) || 0;
+                item.textContent = m.nome + (preco > 0 ? ` — R$ ${preco.toFixed(2)}` : "");
+                item.addEventListener("click", () => {
+                    inputBusca.value = m.nome;
+                    linha.dataset.modeloBaseId = m.id;
+                    if (preco > 0) inputUnit.value = preco.toFixed(2);
+                    box.style.display = "none";
+                    calcularTotais();
+                });
+                box.appendChild(item);
+            });
+        });
+
+        linha.querySelector(".prod-qtd").addEventListener("input", calcularTotais);
+        inputUnit.addEventListener("input", calcularTotais);
+        linha.querySelector(".btn-remover").addEventListener("click", (e) => {
+            if (tabela.rows.length > 1) {
+                e.target.closest("tr").remove();
+                calcularTotais();
+            } else {
+                alert("O pedido precisa ter pelo menos um produto.");
+            }
+        });
+    }
+
+    // dados (opcional): { modelo_base_id, nome, quantidade, preco_unitario } ao carregar um pedido para edição
+    function adicionarLinhaComprar(dados) {
+        const linha = document.createElement("tr");
+        linha.className = "linha-comprar";
+        linha.dataset.tipo = "comprar";
+        linha.dataset.modeloBaseId = (dados && dados.modelo_base_id) || "";
+        linha.innerHTML = `
+            <td class="col-prod" data-label="Aparelho a comprar"><span class="tag-comprar">🛒 APARELHO A COMPRAR</span><input type="text" class="prod-busca" placeholder="Busque o produto pai / variação (ex: 15 pro max 256 natural)" autocomplete="off"><div class="sugestoes-box"></div></td>
+            <td class="col-qtd" data-label="Qtde."><input type="number" class="prod-qtd" value="1" min="1"></td>
+            <td class="col-unit" data-label="Valor unit. (R$)"><input type="number" class="prod-unit" step="0.01" value="0.00"></td>
+            <td class="col-total" data-label="Total (R$)"><input type="text" class="prod-total" readonly value="0,00"></td>
+            <td class="col-acao"><button type="button" class="btn-remover" title="Remover aparelho">🗑️</button></td>
+        `;
+        if (dados) {
+            linha.querySelector(".prod-busca").value = dados.nome || "";
+            linha.querySelector(".prod-qtd").value = dados.quantidade || 1;
+            linha.querySelector(".prod-unit").value = Number(dados.preco_unitario || 0).toFixed(2);
+        }
+        tabela.appendChild(linha);
+        configurarLinhaComprar(linha);
+        calcularTotais();
+        if (!dados) linha.querySelector(".prod-busca").focus();
+        return linha;
+    }
+
+    document.getElementById("btnComprarAparelho").addEventListener("click", () => adicionarLinhaComprar());
 
     // Dinâmica de Formas de Pagamento múltiplas
     const qtdPagamentoInput = document.getElementById("qtdFormasPagamento");
@@ -644,10 +737,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const linhas = Array.from(document.querySelectorAll("#tabelaProdutos tbody tr"));
         const itens = [];
+        const comprar = [];
         for (const linha of linhas) {
-            const produtoId = linha.dataset.produtoId;
             const quantidade = Number(linha.querySelector(".prod-qtd").value) || 0;
             const precoUnitario = Number(linha.querySelector(".prod-unit").value) || 0;
+            const textoBusca = linha.querySelector(".prod-busca").value.trim();
+
+            if (linha.dataset.tipo === "comprar") {
+                if (!linha.dataset.modeloBaseId) {
+                    alert('Escolha, na lista de sugestões, qual aparelho precisa ser comprado (produto pai / variação).');
+                    linha.querySelector(".prod-busca").focus();
+                    return;
+                }
+                if (quantidade <= 0) {
+                    alert('Informe uma quantidade válida para o aparelho a comprar.');
+                    return;
+                }
+                comprar.push({ modelo_base_id: Number(linha.dataset.modeloBaseId), quantidade, preco_unitario: precoUnitario });
+                continue;
+            }
+
+            const produtoId = linha.dataset.produtoId;
+            // linha de estoque totalmente vazia (ex.: a primeira, quando o pedido é só de aparelho a comprar) é ignorada
+            if (!produtoId && !textoBusca && comprar.length + linhas.filter(l => l.dataset.tipo === "comprar").length > 0) continue;
             if (!produtoId) {
                 alert('Selecione o produto de cada linha a partir da lista de sugestões do estoque.');
                 return;
@@ -657,6 +769,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
             itens.push({ produto_id: Number(produtoId), quantidade, preco_unitario: precoUnitario });
+        }
+        if (!itens.length && !comprar.length) {
+            alert('Adicione ao menos um produto do estoque ou um aparelho para comprar.');
+            return;
         }
 
         const pagamentos = Array.from(document.querySelectorAll(".linha-pagamento")).map(linha => ({
@@ -679,6 +795,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 data_pedido: inputData.value ? inputData.value.replace("T", " ") + ":00" : undefined,
                 agendado: !!inputData.value && new Date(inputData.value) > new Date(),
                 itens,
+                comprar,
                 pagamentos,
                 frete,
                 desconto,
@@ -697,7 +814,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 alert(`Pedido #${pedidoEditando.id} atualizado com sucesso.`);
             } else {
                 resultado = await api.pedidos.criar(dados);
-                alert(`Pedido #${resultado.id} criado com sucesso.` + (dados.trocas ? (dados.trocas.length > 1 ? "\nOs aparelhos do upgrade já entraram no estoque." : "\nO aparelho do upgrade já entrou no estoque.") : ""));
+                alert(`Pedido #${resultado.id} criado com sucesso.` + (comprar.length ? '\nStatus: Comprar aparelho.' : '') + (dados.trocas ? (dados.trocas.length > 1 ? "\nOs aparelhos do upgrade já entraram no estoque." : "\nO aparelho do upgrade já entrou no estoque.") : ""));
             }
             window.location.href = dados.agendado ? `agenda.html?data=${inputData.value.slice(0, 10)}` : (modoAtacado ? 'pedidos-atacado.html' : 'pedidos.html');
         } catch (err) {
@@ -746,6 +863,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 linha.querySelector(".prod-qtd").value = item.quantidade;
                 linha.querySelector(".prod-unit").value = Number(item.preco_unitario).toFixed(2);
             });
+
+            // Aparelhos a comprar já gravados no pedido
+            (pedido.comprar || []).forEach(c => adicionarLinhaComprar({
+                modelo_base_id: c.modelo_base_id, nome: c.nome, quantidade: c.quantidade, preco_unitario: c.preco_unitario
+            }));
+            // pedido só de aparelho a comprar: não deixa uma linha de estoque vazia sobrando
+            if (!pedido.itens.length && !tabela.rows.length) adicionarLinha();
 
             // Pagamentos
             if (pedido.pagamentos && pedido.pagamentos.length > 0) {

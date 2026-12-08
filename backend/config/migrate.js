@@ -101,6 +101,19 @@ const TABELAS = [
         ativo BOOLEAN DEFAULT TRUE,
         criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
   )`,
+    // Aparelhos "a comprar" de um pedido: o cliente quer um aparelho que não está no estoque.
+    // Guarda a variação do produto pai como referência de qual aparelho comprar.
+    `CREATE TABLE IF NOT EXISTS pedido_aparelhos_comprar (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        pedido_id INT NOT NULL,
+        modelo_base_id INT NULL,
+        nome VARCHAR(200) NOT NULL,
+        quantidade INT NOT NULL DEFAULT 1,
+        preco_unitario DECIMAL(10,2) NOT NULL DEFAULT 0,
+        observacao VARCHAR(255) NULL,
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_aparelhos_comprar_pedido (pedido_id)
+    )`,
     // Metas do mês (tela "Meta do mês" e cartões do dashboard)
     `CREATE TABLE IF NOT EXISTS metas_mensais (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -212,6 +225,17 @@ async function migrarCategorias() {
     );
 }
 
+// Novo status de pedido: "comprar_aparelho". Só altera a coluna se ainda não tiver o valor.
+async function migrarStatusPedido() {
+    const [cols] = await db.query(
+        `SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pedidos' AND COLUMN_NAME = 'status'`
+    );
+    if (!cols.length || String(cols[0].COLUMN_TYPE).includes('comprar_aparelho')) return;
+    await db.query(`ALTER TABLE pedidos MODIFY status ENUM('aberto','finalizado','cancelado','comprar_aparelho') NOT NULL DEFAULT 'finalizado'`);
+    console.log('Migração: status "comprar_aparelho" adicionado em pedidos');
+}
+
 const NEW_ENUM_SQL = "ENUM('iphone','acessorio','blindagem','seguro') NOT NULL DEFAULT 'iphone'";
 
 async function migrar() {
@@ -228,6 +252,7 @@ async function migrar() {
         }
     }
     await migrarCategorias();
+    await migrarStatusPedido();
     await agruparVariacoesAntigas();
 }
 

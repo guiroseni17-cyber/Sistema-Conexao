@@ -11,5 +11,6 @@ router.post('/', controller.criar);
 router.put('/:id', controller.editar);
 router.put('/:id/cancelar', controller.cancelar);
 router.put('/:id/concluir', controller.concluir);
+router.put('/:id/status', controller.alterarStatus);
 
 module.exports = router;

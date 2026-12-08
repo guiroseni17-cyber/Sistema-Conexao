@@ -99,6 +99,7 @@ const api = {
         editar: (id, dados) => apiRequest(`/pedidos/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
         cancelar: (id) => apiRequest(`/pedidos/${id}/cancelar`, { method: 'PUT' }),
         concluir: (id) => apiRequest(`/pedidos/${id}/concluir`, { method: 'PUT' }),
+        alterarStatus: (id, status) => apiRequest(`/pedidos/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
         agenda: (inicio, fim) => apiRequest(`/pedidos/agenda?inicio=${inicio}&fim=${fim}`),
         dashboard: () => apiRequest('/pedidos/dashboard')
     },

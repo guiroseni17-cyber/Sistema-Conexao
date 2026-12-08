@@ -92,6 +92,15 @@ async function carregarRecibo() {
                 <td>${formatarMoeda(i.preco_unitario)}</td>
                 <td>${formatarMoeda(i.quantidade * i.preco_unitario)}</td>
             </tr>
+        `).join('') + (pedido.comprar || []).map(c => `
+            <tr>
+                <td></td>
+                <td>${esc(c.nome)} (aparelho sob encomenda)</td>
+                <td class="c">-</td>
+                <td class="c">${esc(c.quantidade)}</td>
+                <td>${formatarMoeda(c.preco_unitario)}</td>
+                <td>${formatarMoeda(c.quantidade * c.preco_unitario)}</td>
+            </tr>
         `).join('');
 
         const frete = Number(pedido.frete || 0);

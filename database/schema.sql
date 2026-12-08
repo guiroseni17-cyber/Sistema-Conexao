@@ -150,7 +150,7 @@ CREATE TABLE pedidos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     cliente_id INT NOT NULL,
     usuario_id INT,
-    status ENUM('aberto', 'finalizado', 'cancelado') DEFAULT 'finalizado',
+    status ENUM('aberto', 'finalizado', 'cancelado', 'comprar_aparelho') DEFAULT 'finalizado',
     forma_pagamento VARCHAR(50),
     valor_total DECIMAL(10,2) NOT NULL DEFAULT 0,
     valor_troca DECIMAL(10,2) NOT NULL DEFAULT 0,
